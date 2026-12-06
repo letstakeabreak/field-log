@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rokid Glasses Simulator for trying lens screens in the browser</title>
 <meta name="description" content="Load a lens screen, look at a gauge, talk to the AI and jump to any scene. A browser simulator for Rokid Glasses apps built with Agora voice.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C1C1E'/%3E%3Cg fill='none' stroke='%2340FF5E' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='4' y='12' width='10' height='8' rx='2.5'/%3E%3Crect x='18' y='12' width='10' height='8' rx='2.5'/%3E%3Cpath d='M14 15h4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C1C1E'/%3E%3Cpath d='M7 22a10 10 0 1 1 18 0H7zM16 17l4-4' fill='none' stroke='%23F5F5F7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}</script>
 <!-- Design: DESIGN.local.md in this folder (tokens, components, states). -->
 <style>
@@ -50,12 +50,15 @@ h1{font:600 16px/1 "SF Pro Display","SF Pro",-apple-system,sans-serif;letter-spa
 main{display:grid;grid-template-columns:1fr 320px;min-height:0}
 #stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;min-width:0;min-height:0}
 #view{position:relative;width:min(100%,calc((100vh - 56px - 48px - 48px) * 1.6));aspect-ratio:16/10;background:var(--surface);border-radius:18px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#scene{position:absolute;inset:0}
 #world,#still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #still{display:none}
 #empty{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:32px;text-align:center;color:var(--text2)}
 #crop{position:absolute;left:25%;top:25%;width:50%;height:50%;border:1px solid var(--text2);border-radius:8px;pointer-events:none;display:none}
 #view[data-crop] #crop{display:block}
-#lens{position:relative;width:480px;height:352px;border:0;mix-blend-mode:screen;transform:scale(var(--lens-scale,1));flex:none}
+#lensFrame{position:absolute;inset:0 19%;pointer-events:none}
+#lens{position:absolute;left:50%;top:50%;width:480px;height:352px;border:0;mix-blend-mode:screen;transform:translate(-50%,-50%) scale(var(--lens-scale,1))}
+#view[data-mode=wearer][data-source=still] #lensFrame{inset:0 8px 0 62.5%}
 header .seg{width:240px}
 #three{position:absolute;inset:0;display:none;cursor:grab;touch-action:none}
 #view[data-mode=product] #three{display:block}
@@ -88,11 +91,17 @@ a.btn{text-decoration:none;color:inherit;justify-content:center}
 #photoMsg[data-error]{color:var(--danger)}
 
 @media (max-width:1067px){body{grid-template-rows:auto 1fr;height:auto}main{grid-template-columns:1fr}aside{border-left:0;border-top:1px solid var(--divider)}header{flex-wrap:wrap;padding:8px 16px}#view{width:100%}}
+@media (max-width:767px){
+  #view[data-mode=wearer][data-source=still]{display:block;aspect-ratio:auto}
+  #view[data-mode=wearer][data-source=still] :is(#scene,#lensFrame){position:relative;inset:auto}
+  #view[data-mode=wearer][data-source=still] #scene{aspect-ratio:16/10}
+  #view[data-mode=wearer][data-source=still] #lensFrame{aspect-ratio:480/352}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-glasses" viewBox="0 0 24 24"><rect x="2" y="9" width="8" height="6" rx="2"/><rect x="14" y="9" width="8" height="6" rx="2"/><path d="M10 11.5h4"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 18a8.5 8.5 0 1 1 15 0h-15zM12 13l4-4"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.25"/></symbol>
@@ -101,7 +110,7 @@ a.btn{text-decoration:none;color:inherit;justify-content:center}
 </svg>
 
 <header>
-  <h1><svg class="i" style="color:var(--text)"><use href="#i-glasses"/></svg>Rokid Glasses Simulator</h1>
+  <h1><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg>Rokid Glasses Simulator</h1>
   <div class="menu" id="screenMenu">
     <button class="btn" id="screenBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Lens screen"><span id="screenName">Field Inspector</span><svg class="i"><use href="#i-chevron"/></svg></button>
     <ul role="listbox" id="screenList" aria-label="Lens screens" tabindex="-1"></ul>
@@ -119,11 +128,13 @@ a.btn{text-decoration:none;color:inherit;justify-content:center}
 <main>
   <div id="stage">
     <div id="view" data-mode="wearer">
-      <video id="world" autoplay muted playsinline aria-label="What the wearer sees"></video>
-      <img id="still" alt="Test gauge the wearer is looking at">
-      <div id="empty">Camera is off. Pick a gauge on the right, or allow camera access.</div>
-      <div id="crop"></div>
-      <iframe id="lens" title="Lens display, 480 by 352"></iframe>
+      <div id="scene">
+        <video id="world" autoplay muted playsinline aria-label="What the wearer sees"></video>
+        <img id="still" alt="Test gauge the wearer is looking at">
+        <div id="empty">Camera is off. Pick a gauge in Looking at, or allow camera access.</div>
+        <div id="crop"></div>
+      </div>
+      <div id="lensFrame"><iframe id="lens" title="Lens display, 480 by 352"></iframe></div>
       <div id="three" role="img" aria-label="3D model of Rokid Glasses. Drag to turn."></div>
     </div>
     <p id="said" aria-live="polite">The AI's words appear here.</p>
@@ -259,8 +270,10 @@ const modes = [...$('mode').children];
 function setMode(v) { modes.forEach((b) => { const on = b.dataset.v === v; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }); $('view').dataset.mode = v; window.simLensPaint?.(); }
 modes.forEach((b, i) => { b.onclick = () => setMode(b.dataset.v); b.onkeydown = (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const n = modes[1 - i]; n.focus(); setMode(n.dataset.v); e.stopPropagation(); }; });
 
-// --- lens scale follows the view frame --------------------------------------
-new ResizeObserver(([e]) => lens.style.setProperty('--lens-scale', Math.min(1.4, (e.contentRect.width * 0.62) / 480).toFixed(3))).observe($('view'));
+// --- lens scale follows its available space ---------------------------------
+new ResizeObserver(([{ contentRect: { width, height } }]) => {
+  lens.style.setProperty('--lens-scale', Math.min(1.4, width / 480, height / 352).toFixed(3));
+}).observe($('lensFrame'));
 
 // --- screen menu (custom listbox) -------------------------------------------
 {
@@ -316,6 +329,7 @@ addEventListener('hashchange', () => { const m = /flag=([\w-]+)/.exec(location.h
 const radios = [...$('source').children];
 async function setSource(v) {
   radios.forEach((b) => { const on = b.dataset.v === v; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+  $('view').dataset.source = v === 'cam' ? 'camera' : 'still';
   $('empty').style.display = 'none';
   if (v === 'cam') {
     $('still').style.display = 'none';
