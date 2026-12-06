@@ -1,4 +1,6 @@
 {
+  "agentName": "Rounds",
+  "agentDesc": "Reads gauges on an inspection round, says the verdict first, and keeps the report.",
   "pages": ["pages/call/index"],
   "permissions": ["RECORD_AUDIO", "CAMERA", "INTERNET"],
   "lifetime": "scene"

@@ -1323,10 +1323,28 @@
     }
     $('call').onclick = () => (voice ? endCall() : startCall());
     $('photo').onclick = takePhoto;
+    addEventListener('message', (e) => {
+      if (e.data?.simEndRound && voice) endCall();
+    });
     addEventListener('keydown', (e) => {
       if (e.target.closest('.menu, .seg') || e.metaKey || e.ctrlKey) return;
-      if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A')
-        takePhoto();
+      // Enter is the touchpad tap: it opens the lens function panel (photos are automatic during a call).
+      const keyMap = {
+        Enter: 'Enter',
+        ArrowUp: 'ArrowUp',
+        ArrowDown: 'ArrowDown',
+        Escape: 'Backspace',
+        Backspace: 'Backspace',
+      };
+      if (
+        keyMap[e.key] &&
+        e.target.tagName !== 'BUTTON' &&
+        e.target.tagName !== 'A' &&
+        e.target.tagName !== 'INPUT'
+      ) {
+        e.preventDefault();
+        send({ type: 'key', key: keyMap[e.key] });
+      }
       const names = Object.keys(lens.contentWindow?.SIM_FLAGS ?? {});
       if (/^[1-9]$/.test(e.key) && names[e.key - 1]) jump(names[e.key - 1]);
     });

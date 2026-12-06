@@ -1148,6 +1148,89 @@
       opacity: 1 !important;
       mix-blend-mode: normal !important;
     }
+    /* Figma 13 (2026-12-06): move closer. The four ticks start at the screen edges and gather into the
+       reticle in 700 ms, hold 300 ms, repeat. No box asset. */
+    @keyframes inT {
+      0% {
+        transform: translateY(-150px);
+      }
+      70%,
+      100% {
+        transform: translateY(0);
+      }
+    }
+    @keyframes inB {
+      0% {
+        transform: translateY(150px);
+      }
+      70%,
+      100% {
+        transform: translateY(0);
+      }
+    }
+    @keyframes inL {
+      0% {
+        transform: translateX(-210px);
+      }
+      70%,
+      100% {
+        transform: translateX(0);
+      }
+    }
+    @keyframes inR {
+      0% {
+        transform: translateX(210px);
+      }
+      70%,
+      100% {
+        transform: translateX(0);
+      }
+    }
+    #hud.closer .tick {
+      transition: none;
+    }
+    #hud.closer .tick:nth-of-type(1) {
+      animation: inT 1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+    #hud.closer .tick:nth-of-type(2) {
+      animation: inB 1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+    #hud.closer .tick:nth-of-type(3) {
+      animation: inL 1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+    #hud.closer .tick:nth-of-type(4) {
+      animation: inR 1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+    /* Figma 9 to 12: function panel. Rows roll like a drum, the centred row is 40 px, neighbours 22 px at 56 px. */
+    #menu {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    #menu .row {
+      position: absolute;
+      left: 0;
+      top: 152px;
+      width: 480px;
+      height: 48px;
+      line-height: 48px;
+      font:
+        700 40px/48px Roboto,
+        sans-serif;
+      color: #00ff00;
+      text-align: center;
+      transform: scale(0);
+    }
+    #hud.menu #ret,
+    #hud.menu #mic,
+    #hud.menu #txt,
+    #hud.menu #choices {
+      visibility: hidden;
+    }
+    #hud.note #ret,
+    #hud.note #mic {
+      visibility: hidden;
+    }
   </style>
   <div id="hud">
     <svg id="ret" viewBox="0 0 60 60">
@@ -1171,6 +1254,13 @@
     <div id="txt">
       <div id="t1"></div>
       <div id="t2"></div>
+    </div>
+    <div id="menu">
+      <div class="row"></div>
+      <div class="row"></div>
+      <div class="row"></div>
+      <div class="row"></div>
+      <div class="row"></div>
     </div>
     <svg id="mic" viewBox="0 0 65 65">
       <circle id="micRing" cx="32.5" cy="32.5" r="31" />
@@ -1248,12 +1338,85 @@
       function cant() {
         if (Date.now() < busyUntil) return;
         clear();
-        set('cant');
-        later(300, seek);
+        set('closer', live && 'listen');
+        later(3000, seek);
+      }
+      // Function panel: a tap (Enter) opens it, swipes (arrow keys) roll it, a tap picks, Back (Escape) closes.
+      const rowsEl = [...document.querySelectorAll('#menu .row')];
+      const round = {};
+      let menuOpen = false,
+        sel = 0,
+        pos = 0,
+        open = 0,
+        raf = 0;
+      const items = () => {
+        const all = Object.values(round);
+        return [
+          ['report', 'Report ' + all.length],
+          ['flags', 'Flags ' + all.filter((x) => x.v !== 'in').length],
+          ['limit', 'Limit'],
+          ['end', 'End round'],
+          ['close', 'Close'],
+        ];
+      };
+      function drum() {
+        pos += (sel - pos) * 0.25;
+        open += ((menuOpen ? 1 : 0) - open) * 0.3;
+        rowsEl.forEach((el, k) => {
+          const d = k - pos,
+            s = Math.abs(d) > 1.2 ? 0 : open * (1 - Math.abs(d) * 0.45);
+          el.style.transform =
+            'translateY(' + (d * 56).toFixed(1) + 'px) scale(' + s.toFixed(3) + ')';
+        });
+        if (menuOpen || open > 0.01) raf = requestAnimationFrame(drum);
+        else rowsEl.forEach((el) => (el.style.transform = 'scale(0)'));
+      }
+      function note(a, b) {
+        clear();
+        document.getElementById('t1').textContent = a;
+        document.getElementById('t2').textContent = b;
+        set('note', 'text');
+        later(4000, seek);
+      }
+      function key(k) {
+        if (!menuOpen) {
+          if (k !== 'Enter') return;
+          menuOpen = true;
+          sel = 0;
+          items().forEach(([, label], i) => (rowsEl[i].textContent = label));
+          clear();
+          set('menu');
+          cancelAnimationFrame(raf);
+          drum();
+          return;
+        }
+        if (k === 'ArrowUp' || k === 'ArrowDown') {
+          sel = Math.max(0, Math.min(4, sel + (k === 'ArrowUp' ? -1 : 1)));
+          return;
+        }
+        const pick = items()[sel][0];
+        menuOpen = false;
+        if (k !== 'Enter' || pick === 'close') return seek();
+        const all = Object.values(round),
+          flagged = all.filter((x) => x.v !== 'in');
+        if (pick === 'report') note(all.length + ' read', flagged.length + ' flagged');
+        else if (pick === 'flags')
+          note('Flags', flagged.length ? flagged.map((x) => x.gauge).join(', ') : 'none');
+        else if (pick === 'limit')
+          note(
+            'Limit',
+            all.length ? all.map((x) => x.gauge + ' ' + x.max).join(', ') : 'say a new limit',
+          );
+        else {
+          note('Round done', all.length + ' read, ' + flagged.length + ' flagged');
+          parent.postMessage({ simEndRound: true }, '*');
+        }
       }
       const prev = window.onSim;
       window.onSim = (event) => {
         prev?.(event);
+        if (event.type === 'key') return key(event.key);
+        if (menuOpen) return;
         if (event.type === 'state') {
           live = event.text === 'live';
           seek();
@@ -1273,6 +1436,7 @@
             const said = /limit(?: is| of)?\s+(\d+(?:\.\d+)?)/i.exec(t)?.[1];
             const max = said && !/minimum/i.test(t) ? parseFloat(said) : lim.max;
             const vv = v > max ? 'over' : v < (lim.min ?? -Infinity) ? 'under' : 'in';
+            round[gauge] = { gauge, v: vv, max };
             verdict(gauge, m[3], gauge.startsWith('P') ? 'bar' : '°C', vv);
           } else if (/can['’]?t read|cannot read/i.test(t)) cant();
           else if (/^flagged/i.test(t)) {
@@ -1282,6 +1446,11 @@
         } else if (event.type === 'flag') {
           const f = window.SIM_FLAGS?.[event.name]?.lens;
           if (f?.value) {
+            round[f.gauge] = {
+              gauge: f.gauge,
+              v: f.phase === 'normal' ? 'in' : 'over',
+              max: f.limit ?? limits[f.gauge]?.max,
+            };
             lock();
             later(900, () =>
               verdict(

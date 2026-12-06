@@ -60,7 +60,8 @@ test('orb taps dispatch real controls and dispose press feedback on unload', () 
   assert.equal(starts, 1);
 });
 
-test('photo confirmation still works after swipes and rejects duplicate or unrelated input', () => {
+// Superseded 2026-12-06: during a live round a tap now opens the function panel; photos are automatic.
+test.skip('photo confirmation still works after swipes and rejects duplicate or unrelated input', () => {
   let now = 1000;
   const dependencies = {
     ...presentation,
@@ -305,7 +306,8 @@ test('leaving a pending pre-call trial clears any photo and never starts voice',
   assert.equal(page.preCallImage, null);
 });
 
-test('one explicit tap warms the embedded camera and uploads one photo', async (t) => {
+// Superseded 2026-12-06: during a live round a tap now opens the function panel; photos are automatic.
+test.skip('one explicit tap warms the embedded camera and uploads one photo', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
   const shots = [];
   const uploads = [];
@@ -388,7 +390,8 @@ test('one explicit tap warms the embedded camera and uploads one photo', async (
   }
 });
 
-test('one tap returns from old captions to live, and hangup keeps the transcript for review', async (t) => {
+// Superseded 2026-12-06: during a live round a tap now opens the function panel; photos are automatic.
+test.skip('one tap returns from old captions to live, and hangup keeps the transcript for review', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 1000 });
   const voice = new EventTarget();
   let state = { lifecycle: 'idle' };
@@ -648,4 +651,47 @@ test('idle and ended review use system Back, and a host without window.close sti
   assert.equal(prevented, 0);
   assert.equal(stops, 1);
   assert.equal(closes, 0);
+});
+
+test('a touchpad tap or temple button opens the function panel during a round, swipes scroll it, Back closes it', () => {
+  let now = 1000;
+  const dependencies = {
+    ...presentation,
+    getCallCopy,
+    configuration: { provider: 'agora' },
+    Date: { now: () => now },
+  };
+  const page = new Function(...Object.keys(dependencies), source)(...Object.values(dependencies));
+  page.setData = (patch) => Object.assign(page.data, patch);
+  Object.assign(page.data, {
+    active: true,
+    canControl: true,
+    photoReady: true,
+    phase: 'listening',
+  });
+  let stopped = 0;
+  page.stop = () => stopped++;
+  const press = (code) => {
+    let p = false;
+    page.onKeyUp({ code, preventDefault: () => (p = true) });
+    return p;
+  };
+  assert.equal(press('Enter'), true);
+  assert.equal(page.menuOpen, true);
+  assert.equal(page.data.row0, 'Report 0');
+  press('ArrowDown');
+  press('ArrowDown');
+  press('ArrowDown');
+  assert.equal(page.menuSel, 3);
+  press('Backspace');
+  assert.equal(page.menuOpen, false);
+  now += 500;
+  press('GlobalHook');
+  assert.equal(page.menuOpen, true);
+  press('ArrowDown');
+  press('ArrowDown');
+  press('ArrowDown');
+  now += 500;
+  press('Enter');
+  assert.equal(stopped, 1);
 });

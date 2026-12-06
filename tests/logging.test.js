@@ -137,7 +137,7 @@ test('cloud lifecycle diagnostics include the returned agent ID and matching cha
   const request = lines.find((line) => line.event === 'agent.http_request');
   assert.match(request.url, /\/api\/conversational-ai-agent\/v2\/projects\/1{32}\/join$/);
   assert.equal(request.method, 'POST');
-  assert.equal(request.body.name, 'aiui-test-session');
+  assert.match(request.body.name, /^aiui-test-session-[0-9a-z]+$/);
   assert.equal(request.body.properties.token, '[REDACTED]');
   assert.equal(request.body.appid, undefined);
   const response = lines.find((line) => line.event === 'agent.start_response');

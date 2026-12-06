@@ -138,7 +138,7 @@ export function createAgoraAgentFactory({
             .start(
               {
                 appid: appId,
-                name: `aiui-${sessionId}`,
+                name: `aiui-${sessionId}-${Date.now().toString(36)}`, // unique per start: a recycle reusing the name got 409 (2026-12-06 14:46)
                 ...(seoulGuide
                   ? {
                       preset: [

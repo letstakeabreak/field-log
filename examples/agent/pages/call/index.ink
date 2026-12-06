@@ -55,6 +55,13 @@
       reading: null,
       lastAi: '',
       hud: 'seek',
+      hudView: 'idle',
+      ringSrc: '/assets/m/arc-00.svg', iconSrc: '', mRing: 0, mTick: 1, mTopY: 0, mBotY: 0, mLeftX: 0, mRightX: 0, mDot: 1, mIcon: 0,
+      mChoice: 0, mChoiceX: 0, mChoiceXN: 0, mMic: 0, mMicRing: 0, mRead: 0, mReadY: -120,
+      line1: '',
+      row0: '', row1: '', row2: '', row3: '', row4: '',
+      mY0: 0, mY1: 0, mY2: 0, mY3: 0, mY4: 0, mS0: 0, mS1: 0, mS2: 0, mS3: 0, mS4: 0,
+      line2: '',
       micFocus: 0,
       shownValue: '',
     },
@@ -74,6 +81,19 @@
         const r = this.data.reading;
         const shown = r && now < (this.showUntil || 0);
         const hud = this.data.photoBusy ? 'lock' : r?.state === 'ask' ? 'over' : !shown ? 'seek' : r.state === 'flagged' ? 'flag' : r.state === 'fixed' ? 'fix' : 'ok';
+        // The template binds plain strings only: nested ternaries and string joins in bindings left the device
+        // lens on the idle reticle during live readings (2026-12-06), so the class and readout are computed here.
+        const d = this.data;
+        const hudView = d.closing ? 'idle' : d.active ? hud : d.phase === 'failed' ? 'failed' : 'idle';
+        const note = now < (this.noteUntil || 0) ? this.note : null;
+        const line1 = note ? note[0] : r ? r.gauge : '';
+        const line2 = note ? note[1] : r ? (d.shownValue || r.value) + (r.state === 'ask' && r.limit ? ` / ${r.limit}` : '') : '';
+        // Ink does not restyle children on a parent class change and ink:if has no start state, so every lens
+        // element stays mounted and lensFrame() drives it from JS (device probe, 2026-12-06 14:43).
+        this.lensView = this.menuOpen && d.active ? 'menu' : note && d.active ? 'note'
+          : hudView === 'seek' && now < (this.closerUntil || 0) ? 'closer' : hudView;
+        this.startLens();
+        if (hudView !== d.hudView || line1 !== d.line1 || line2 !== d.line2) this.setData({ hudView, line1, line2 });
         if (hud !== this.data.hud) {
           this.setData({ hud });
           this.earcon(hud);
@@ -114,6 +134,22 @@
       if (this.unloaded || this.pageHidden) return;
       if (this.data.closing) {
         if (event.code !== 'Backspace' || this.closeThroughWindow) event.preventDefault();
+        return;
+      }
+      // Function panel (user brief 2026-12-06): one tap opens a centred list, swipe scrolls it, tap picks, Back closes.
+      if (this.menuOpen && ['Backspace', 'ArrowUp', 'ArrowDown', 'Enter'].includes(event.code)) {
+        event.preventDefault();
+        if (event.code === 'Backspace') this.closeMenu();
+        else if (event.code === 'Enter') this.tapLens();
+        else this.moveMenu(event.code === 'ArrowUp' ? -1 : 1);
+        return;
+      }
+      // Rokid touchpad tap arrives as Enter, the temple button as GlobalHook (aiui_ref page-events.en-US.md 232-314).
+      // During a live round both open the function panel; photos are taken automatically, so neither is needed for capture.
+      if ((event.code === 'Enter' || event.code === 'GlobalHook') && this.data.active && !this.data.readingCaptions &&
+          !this.data.reviewAfterCall && !this.data.cameraOpen) {
+        event.preventDefault();
+        this.tapLens();
         return;
       }
       if (event.code === 'Backspace') {
@@ -255,13 +291,46 @@
         if (!this.unloaded && !this.data.active && this.data.orbAction === 'start') this.activateOrb();
       }, 500);
     },
-    // Taps only end the call, or start it again after it ended.
+    // During a round a tap opens the function panel, a second tap picks the centred row.
+    // Ink can deliver one temple tap both as Enter and as a bindtap, so taps within 350 ms count once.
     tapLens() {
       if (this.data.closing || this.unloaded) return;
-      this.userEnded = this.data.active;
-      if (this.data.active) this.stop();
-      else this.activateOrb();
+      const now = Date.now();
+      if (now < (this.nextTapAt || 0)) return;
+      this.nextTapAt = now + 350;
+      if (!this.data.active) { this.userEnded = false; this.activateOrb(); return; }
+      if (!this.menuOpen) { this.menuOpen = true; this.menuSel = 0; this.menuItems(); return; }
+      const pick = this.menuItems()[this.menuSel].id;
+      this.closeMenu();
+      const all = Object.values(this.round || {});
+      const flagged = all.filter((x) => x.state === 'flagged');
+      const show = (a, b) => { this.note = [a, b]; this.noteUntil = now + 4000; };
+      if (pick === 'end') { this.userEnded = true; this.stop(); }
+      else if (pick === 'report') show(`${all.length} read`, `${flagged.length} flagged`);
+      else if (pick === 'flags') show('Flags', flagged.length ? flagged.map((x) => x.gauge).join(', ') : 'none');
+      else if (pick === 'limit') {
+        const limits = all.filter((x) => x.limit).map((x) => `${x.gauge} ${x.limit}`);
+        show('Limit', limits.length ? limits.join(', ') : 'say a new limit');
+      }
     },
+    menuItems() {
+      const all = Object.values(this.round || {});
+      const items = [
+        { id: 'report', label: `Report ${all.length}` },
+        { id: 'flags', label: `Flags ${all.filter((x) => x.state === 'flagged').length}` },
+        { id: 'limit', label: 'Limit' },
+        { id: 'end', label: 'End round' },
+        { id: 'close', label: 'Close' },
+      ];
+      const rows = {};
+      items.forEach((it, k) => { rows[`row${k}`] = it.label; });
+      if (items.some((it, k) => this.data[`row${k}`] !== it.label)) this.setData(rows);
+      return items;
+    },
+    moveMenu(delta) {
+      this.menuSel = Math.max(0, Math.min(4, (this.menuSel || 0) + delta));
+    },
+    closeMenu() { this.menuOpen = false; },
     // Every lens state also has a short sound, so the wearer never has to look (docs/sounds.md).
     earcon(state) {
       const file = { lock: 'lock', ok: 'in-range', over: 'over', flag: 'done', fix: 'pencil', failed: 'error', error: 'error' }[state];
@@ -284,7 +353,84 @@
       this.pageHidden = true;
       if (this.data.inkCamera && (this.data.cameraOpen || this.photoController)) this.cancelPhoto();
     },
+    // Lens timeline (Figma Rounds v4 1 to 7, user brief 2026-12-06): reticle; on lock the ticks fold in and a ring
+    // fills from 12 o'clock; on a result the ring closes, a check draws inside it (Face ID style), then the
+    // ring folds back into the reticle while the reading slides down from the centre to its Figma place.
+    startLens() {
+      if (this.lensTimer) return;
+      const L = (this.lens = { view: 'idle', at: Date.now(), arc: 0, chk: 0, ring: 0, tick: 1, inw: 0, dot: 1, icon: 0,
+        choice: 0, mic: 0, mring: 0, read: 0, edge: 0, menu: 0, pos: 0 });
+      const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const to = (k, v, rate = 0.22) => { L[k] += (v - L[k]) * rate; if (Math.abs(v - L[k]) < 0.002) L[k] = v; };
+      this.lensTimer = setInterval(() => {
+        const now = Date.now();
+        const v = this.lensView || 'idle';
+        if (v !== L.view) { L.prev = L.view; L.view = v; L.at = now; }
+        const t = now - L.at;
+        const result = ['ok', 'over', 'flag', 'fix', 'failed'].includes(v);
+        let icon = '';
+        if (v === 'menu' || v === 'note') {
+          to('tick', 0, 0.3); to('dot', 0, 0.3); to('ring', 0, 0.3); to('icon', 0, 0.3); to('choice', 0, 0.3);
+          to('mic', 0, 0.3); to('read', v === 'note' ? 1 : 0, 0.25); L.chk = 0;
+        } else if (v === 'lock') {
+          to('tick', 0, 0.3); to('inw', 6, 0.3); to('dot', 2, 0.25); to('ring', 1, 0.3); to('mic', 0, 0.3); to('read', 0, 0.3);
+          L.chk = 0;
+          L.arc += (0.85 - L.arc) * 0.035; // fills toward 85% while the photo is being read
+        } else if (result) {
+          L.arc = Math.min(1, L.arc + 0.12); // close the ring
+          const drawT = t - 150;
+          if (v === 'ok') {
+            L.chk = ease(drawT / 350);
+            const back = ease((t - 1100) / 400); // after the check holds, fold back into the reticle
+            L.ring = 1 - back; L.tick = back; L.inw = 6 * (1 - back); L.dot = back;
+          } else {
+            icon = v === 'flag' ? 'flag' : v === 'fix' ? 'pencil' : 'warn';
+            L.chk = 0; to('ring', 1); to('tick', 0, 0.3); to('dot', 0, 0.3);
+            L.icon = ease(drawT / 300);
+          }
+          to('choice', v === 'over' ? ease((t - 300) / 300) : 0, 0.35);
+          L.read = v === 'failed' ? 0 : ease((t - (v === 'ok' ? 1100 : 300)) / 400);
+          to('mic', 0, 0.3);
+        } else if (v === 'closer') {
+          // Come-closer cue (Figma 13, user brief 2026-12-06): the reticle ticks start at the screen edges and
+          // gather into the centre in 700 ms, hold 300 ms, repeat. No box asset.
+          const cycle = (t % 1000) / 700;
+          L.edge = 1 - ease(cycle);
+          to('tick', 1, 0.25); to('dot', 1, 0.25); to('ring', 0, 0.25); to('mic', 0, 0.3); to('read', 0, 0.2);
+        } else {
+          to('tick', 1, 0.25); to('inw', 0, 0.25); to('dot', 1, 0.25); to('ring', 0, 0.25); to('icon', 0, 0.3);
+          to('choice', 0, 0.3); to('read', 0, 0.2); L.chk = 0;
+          if (L.ring === 0) L.arc = 0;
+          to('mic', v === 'seek' ? 1 : 0, 0.25);
+        }
+        if (v !== 'closer') L.edge = 0;
+        // Panel rows scroll like a drum: the picked row sits at the centre at full size, neighbours shrink
+        // and slide 56 px away; rows two or more steps off fold to 0.
+        to('menu', v === 'menu' ? 1 : 0, 0.3);
+        L.pos = (L.pos ?? 0) + ((this.menuSel || 0) - (L.pos ?? 0)) * 0.25;
+        const focus = (this.data.micFocus || 0) / 5;
+        to('mring', L.mic * (1 - focus * 0.333), 0.35); // 66 px quiet, 44 px loud (Figma 7)
+        const ringSrc = L.chk > 0 ? `/assets/m/check-${String(Math.round(L.chk * 12)).padStart(2, '0')}.svg`
+          : `/assets/m/arc-${String(Math.round(L.arc * 24)).padStart(2, '0')}.svg`;
+        const iconSrc = icon ? `/assets/icon-${icon}.svg` : L.icon > 0.01 ? this.data.iconSrc : '';
+        const f = (x) => Math.round(x * 1000) / 1000;
+        const next = {
+          ringSrc, iconSrc, mRing: f(L.ring), mTick: f(L.tick), mDot: f(L.dot),
+          mIcon: f(L.icon), mChoice: f(L.choice), mChoiceX: f(100 * L.choice), mChoiceXN: f(-100 * L.choice),
+          ...Object.fromEntries([0, 1, 2, 3, 4].flatMap((k) => {
+            const dd = k - L.pos;
+            return [[`mY${k}`, f(dd * 56)], [`mS${k}`, f(Math.abs(dd) > 1.2 ? 0 : L.menu * (1 - Math.abs(dd) * 0.45))]];
+          })),
+          mMic: f(L.mic), mMicRing: f(L.mring), mTopY: f(L.inw - 150 * L.edge), mBotY: f(-L.inw + 150 * L.edge),
+          mLeftX: f(L.inw - 210 * L.edge), mRightX: f(-L.inw + 210 * L.edge), mRead: f(0.5 + 0.5 * L.read), mReadY: f(-120 * (1 - L.read)),
+        };
+        if (L.read < 0.01) next.mRead = 0;
+        const d = this.data;
+        if (Object.keys(next).some((k) => next[k] !== d[k])) this.setData(next);
+      }, 33);
+    },
     onUnload() {
+      clearInterval(this.lensTimer);
       if (this.autoStart != null) clearTimeout(this.autoStart);
       for (const sound of Object.values(this.sounds ?? {})) sound.destroy?.();
       clearInterval(this.rollTimer);
@@ -448,9 +594,15 @@
       if (reading && JSON.stringify(reading) !== JSON.stringify(this.data.reading)) {
         const rolled = reading.value !== this.data.reading?.value;
         this.setData({ reading });
+        (this.round ??= {})[reading.gauge] = reading;
         this.showUntil = Date.now() + 6000;
         this.nextAutoPhotoAt = Math.max(this.nextAutoPhotoAt || 0, Date.now() + 8000);
         if (rolled) this.rollValue(reading.value);
+      }
+      // "Can't read" is shown, not only said: the lens plays a come-closer cue so the wearer actually moves in.
+      if (said && /can['’]?t read|cannot read|move closer|확인할 수 없|읽을 수 없|가까이/i.test(said.text) && said.text !== this.closerText) {
+        this.closerText = said.text;
+        this.closerUntil = Date.now() + 3000;
       }
       if (said) {
         const last = said.text.trim().split(/(?<=[.!?])\s+/).pop() || '';
@@ -683,23 +835,30 @@
   };
 </script>
 <page>
-  <view class="screen hud-{{closing ? 'idle' : active ? hud : phase === 'failed' ? 'failed' : 'idle'}}" bindtap="tapLens">
+  <view class="screen" bindtap="tapLens">
     <view class="reticle">
-      <view class="ring"></view>
-      <view class="tick t-top"></view><view class="tick t-bottom"></view><view class="tick t-left"></view><view class="tick t-right"></view>
-      <view class="dot"></view>
-      <image class="icon i-check" src="/assets/icon-check.svg" mode="aspectFit" />
-      <image class="icon i-warn" src="/assets/icon-warn.svg" mode="aspectFit" />
-      <image class="icon i-flag" src="/assets/icon-flag.svg" mode="aspectFit" />
-      <image class="icon i-pencil" src="/assets/icon-pencil.svg" mode="aspectFit" />
+      <view class="tick t-top" style="transform: translateY({{mTopY}}px) scale({{mTick}});"></view>
+      <view class="tick t-bottom" style="transform: translateY({{mBotY}}px) scale({{mTick}});"></view>
+      <view class="tick t-left" style="transform: translateX({{mLeftX}}px) scale({{mTick}});"></view>
+      <view class="tick t-right" style="transform: translateX({{mRightX}}px) scale({{mTick}});"></view>
+      <view class="dot" style="transform: scale({{mDot}});"></view>
+      <image class="ring" src="{{ringSrc}}" mode="aspectFit" style="transform: scale({{mRing}});" />
+      <image ink:if="{{iconSrc}}" class="icon" src="{{iconSrc}}" mode="aspectFit" style="transform: scale({{mIcon}});" />
     </view>
-    <view class="choice c-left"><image class="choice-icon" src="/assets/icon-flag.svg" mode="aspectFit" /></view>
-    <view class="choice c-right"><image class="choice-icon" src="/assets/icon-check.svg" mode="aspectFit" /></view>
-    <view class="mic-ring focus-{{micFocus}}"></view>
-    <image class="mic-icon" src="/assets/microphone.svg" mode="aspectFit" />
-    <view class="readout">
-      <text class="line1">{{reading ? reading.gauge + ' ' + (shownValue || reading.value) : ''}}</text>
-      <text ink:if="{{reading && reading.limit}}" class="line2">limit {{reading.limit}}</text>
+    <view class="choice" style="transform: translate({{mChoiceXN}}px, 0) scale({{mChoice}});"><image class="choice-ring" src="/assets/ring-choice.svg" mode="aspectFit" /><image class="choice-icon" src="/assets/icon-flag.svg" mode="aspectFit" /></view>
+    <view class="choice" style="transform: translate({{mChoiceX}}px, 0) scale({{mChoice}});"><image class="choice-ring" src="/assets/ring-choice.svg" mode="aspectFit" /><image class="choice-icon" src="/assets/icon-check.svg" mode="aspectFit" /></view>
+    <image class="mic-ring" src="/assets/ring.svg" mode="aspectFit" style="transform: scale({{mMicRing}});" />
+    <image class="mic-icon" src="/assets/microphone.svg" mode="aspectFit" style="transform: scale({{mMic}});" />
+    <view class="menu">
+      <text class="row" style="transform: translateY({{mY0}}px) scale({{mS0}});">{{row0}}</text>
+      <text class="row" style="transform: translateY({{mY1}}px) scale({{mS1}});">{{row1}}</text>
+      <text class="row" style="transform: translateY({{mY2}}px) scale({{mS2}});">{{row2}}</text>
+      <text class="row" style="transform: translateY({{mY3}}px) scale({{mS3}});">{{row3}}</text>
+      <text class="row" style="transform: translateY({{mY4}}px) scale({{mS4}});">{{row4}}</text>
+    </view>
+    <view class="readout" style="transform: translateY({{mReadY}}px) scale({{mRead}});">
+      <text class="line1">{{line1}}</text>
+      <text class="line2">{{line2}}</text>
     </view>
   </view>
 </page>
@@ -771,4 +930,18 @@
   .hud-idle .mic-ring, .hud-failed .mic-ring,
   .hud-lock .mic-icon, .hud-ok .mic-icon, .hud-over .mic-icon, .hud-flag .mic-icon, .hud-fix .mic-icon,
   .hud-idle .mic-icon, .hud-failed .mic-icon { display: none; }
+  .ring { left: 8px; top: 8px; width: 44px; height: 44px; border-width: 0; transition: none; }
+  .tick, .dot, .icon, .readout, .choice, .mic-ring, .mic-icon { transition: none; }
+  .dot { transform: scale(1); }
+  .icon { left: 18px; top: 18px; width: 24px; height: 24px; }
+  .choice { border-width: 0; }
+  .choice-ring { position: absolute; left: 0; top: 0; width: 48px; height: 48px; }
+  .mic-ring { border-width: 0; left: 207px; top: 265px; width: 66px; height: 66px; }
+  .mic-icon { left: 225px; top: 283px; width: 30px; height: 30px; }
+  .readout { left: 0; top: 267px; width: 480px; flex-direction: column; align-items: center; }
+  .line1 { font-size: 40px; line-height: 48px; font-weight: 700; }
+  .line2 { font-size: 24px; line-height: 29px; font-weight: 400; }
+  .menu { position: absolute; left: 0; top: 0; width: 480px; height: 352px; }
+  .row { position: absolute; left: 0; top: 152px; width: 480px; height: 48px; font-size: 40px; line-height: 48px;
+    font-weight: 700; color: #40ff5e; text-align: center; }
 </style>

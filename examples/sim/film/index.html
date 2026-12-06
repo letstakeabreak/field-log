@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Rounds 60 s demo</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1280px;
+        height: 720px;
+        background: #000;
+        overflow: hidden;
+        font-family:
+          Pretendard,
+          'Noto Sans SC',
+          -apple-system,
+          sans-serif;
+        color: #fff;
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        transition: opacity 600ms ease;
+      }
+      .scene.on {
+        opacity: 1;
+      }
+      .bg {
+        position: absolute;
+        inset: 0;
+        background-size: cover;
+        background-position: center;
+        animation: kb 14s linear forwards;
+      }
+      @keyframes kb {
+        from {
+          transform: scale(1);
+        }
+        to {
+          transform: scale(1.08);
+        }
+      }
+      .shade {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.25));
+      }
+      .title {
+        position: absolute;
+        left: 80px;
+        top: 220px;
+        width: 640px;
+      }
+      .title h1 {
+        font-size: 56px;
+        line-height: 1.15;
+        margin: 0 0 16px;
+        font-weight: 800;
+        letter-spacing: -1px;
+      }
+      .title p {
+        font-size: 28px;
+        margin: 0;
+        color: #e3eae5;
+      }
+      .g {
+        color: #40ff5e;
+      }
+      #demo .photo {
+        position: absolute;
+        left: 60px;
+        top: 110px;
+        width: 560px;
+        height: 420px;
+        border-radius: 20px;
+        background-size: cover;
+        background-position: center;
+        border: 2px solid #2c352f;
+      }
+      #demo .lensbox {
+        position: absolute;
+        left: 660px;
+        top: 110px;
+        width: 560px;
+        height: 420px;
+        border-radius: 20px;
+        overflow: hidden;
+        border: 2px solid #40ff5e;
+        background: #000;
+      }
+      #demo iframe {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 480px;
+        height: 352px;
+        border: 0;
+        transform: scale(1.1667);
+        transform-origin: 0 0;
+      }
+      .tag {
+        position: absolute;
+        top: 60px;
+        font-size: 22px;
+        color: #9aa59d;
+      }
+      .cap {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 56px;
+        text-align: center;
+        font-size: 30px;
+        font-weight: 700;
+      }
+      .cap small {
+        display: block;
+        font-size: 22px;
+        font-weight: 400;
+        color: #e3eae5;
+        margin-top: 6px;
+      }
+      .who {
+        color: #9aa59d;
+        font-weight: 400;
+      }
+      #report .card {
+        position: absolute;
+        left: 260px;
+        top: 120px;
+        width: 760px;
+        background: #161c18;
+        border: 2px solid #2c352f;
+        border-radius: 24px;
+        padding: 36px 44px;
+        box-sizing: border-box;
+      }
+      #report h2 {
+        margin: 0 0 24px;
+        font-size: 40px;
+      }
+      #report .row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 30px;
+        padding: 14px 0;
+        border-top: 1px solid #2c352f;
+      }
+      .pipe {
+        position: absolute;
+        left: 60px;
+        right: 60px;
+        top: 552px;
+        display: flex;
+        gap: 12px;
+      }
+      .pipe div {
+        flex: 1;
+        text-align: center;
+        font-size: 20px;
+        padding: 10px 0;
+        border-radius: 12px;
+        border: 2px solid #2c352f;
+        color: #9aa59d;
+        transition: all 300ms;
+      }
+      .pipe div.on {
+        border-color: #40ff5e;
+        color: #fff;
+        background: #0f2e19;
+      }
+      #arch {
+        text-align: center;
+      }
+      #arch h2 {
+        font-size: 44px;
+        margin: 70px 0 40px;
+      }
+      #arch .flow {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 18px;
+      }
+      #arch .box {
+        width: 230px;
+        padding: 26px 12px;
+        border-radius: 20px;
+        background: #161c18;
+        border: 2px solid #2c352f;
+        opacity: 0;
+        transform: translateY(20px);
+        transition: all 500ms;
+      }
+      #arch .box.on {
+        opacity: 1;
+        transform: none;
+      }
+      #arch .box b {
+        display: block;
+        font-size: 28px;
+        margin-bottom: 10px;
+      }
+      #arch .box span {
+        font-size: 20px;
+        color: #e3eae5;
+      }
+      #arch .arr {
+        font-size: 36px;
+        color: #40ff5e;
+      }
+      #end {
+        text-align: center;
+      }
+      #end h1 {
+        font-size: 96px;
+        margin: 230px 0 10px;
+        color: #40ff5e;
+        letter-spacing: -2px;
+      }
+      #end p {
+        font-size: 32px;
+        margin: 6px 0;
+        color: #e3eae5;
+      }
+    </style>
+  </head>
+  <body>
+    <section class="scene" id="title" style="text-align: center">
+      <h1 style="font-size: 88px; margin: 250px 0 10px; color: #40ff5e">Rounds</h1>
+      <p style="font-size: 34px; color: #e3eae5">How it works, live on the lens</p>
+      <p style="font-size: 26px; color: #9aa59d">镜片上的实时运行</p>
+    </section>
+    <section class="scene" id="problem">
+      <div class="bg" id="problemBg"></div>
+      <div class="shade"></div>
+      <div class="title">
+        <h1>Gauge rounds keep both hands busy.</h1>
+        <p>Read, compare, write down. Then type it all again.</p>
+        <p style="margin-top: 14px">巡检员双手忙碌：读表、对比、手写记录，回到办公室再录入一遍。</p>
+      </div>
+    </section>
+    <section class="scene" id="intro">
+      <div class="bg" style="background-image: url(gauge_wall_bg.png)"></div>
+      <div class="shade"></div>
+      <div class="title">
+        <h1><span class="g">Rounds</span><br />Look. Listen. Say “Yes”.</h1>
+        <p>Smart glasses read the gauge and speak first.</p>
+        <p style="margin-top: 14px">看一眼仪表，AI 先读数并判定。</p>
+      </div>
+    </section>
+    <section class="scene" id="demo">
+      <div class="tag" style="left: 60px">What the wearer sees</div>
+      <div class="tag" style="left: 660px">Lens screen (simulator)</div>
+      <div class="photo" id="photo" style="background-image: url(../img/p1.jpg)"></div>
+      <div class="lensbox"><iframe id="lens" src="../screens/inspector.html"></iframe></div>
+      <div class="pipe">
+        <div id="s0">1 Glasses photo</div>
+        <div id="s1">2 Agora ConvoAI reads</div>
+        <div id="s2">3 Code checks limit</div>
+        <div id="s3">4 AI speaks first</div>
+        <div id="s4">5 Report</div>
+      </div>
+      <div class="cap" id="cap" style="bottom: 28px"></div>
+    </section>
+    <section class="scene" id="arch">
+      <h2>What runs behind the lens <span class="g">镜片背后</span></h2>
+      <div class="flow">
+        <div class="box" id="a0">
+          <b>Glasses</b><span>photo every 6 s<br />眼镜每 6 秒拍照</span>
+        </div>
+        <div class="arr">→</div>
+        <div class="box" id="a1">
+          <b>Agora ConvoAI</b><span>reads label + needle<br />实时语音和读数</span>
+        </div>
+        <div class="arr">→</div>
+        <div class="box" id="a2">
+          <b>Rule check</b><span>code compares limit<br />代码比较上限</span>
+        </div>
+        <div class="arr">→</div>
+        <div class="box" id="a3">
+          <b>Report</b><span>photo evidence<br />带照片证据</span>
+        </div>
+      </div>
+    </section>
+    <section class="scene" id="report">
+      <div class="card">
+        <h2>Round report <span class="g">2 read, 1 flagged</span></h2>
+        <div class="row"><span>P-1 pressure</span><span>3.1 bar &nbsp;✓ in range</span></div>
+        <div class="row">
+          <span>P-2 pressure</span><span class="g">4.6 bar &nbsp;⚑ flagged, photo</span>
+        </div>
+        <p style="font-size: 22px; color: #e3eae5; margin: 20px 0 0">
+          巡检结束即生成带照片证据的报告
+        </p>
+      </div>
+      <div class="cap">Report ready when the round ends.</div>
+    </section>
+    <section class="scene" id="end">
+      <h1>Rounds</h1>
+      <p>Hands-free gauge rounds on smart glasses</p>
+      <p>Agora ConvoAI × Rokid Glasses</p>
+      <p style="color: #9aa59d">免手持仪表巡检眼镜</p>
+    </section>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const show = (id) =>
+        document.querySelectorAll('.scene').forEach((s) => s.classList.toggle('on', s.id === id));
+      const lens = () => $('lens').contentWindow;
+      const sim = (e) => lens()?.onSim?.(e);
+      const cap = (who, en, zh) => {
+        $('cap').innerHTML =
+          (who ? `<span class="who">${who}: </span>` : '') +
+          en +
+          (zh ? `<small>${zh}</small>` : '');
+      };
+      const img = new Image();
+      img.onload = () => ($('problemBg').style.backgroundImage = 'url(problem_scene.png)');
+      img.onerror = () => ($('problemBg').style.backgroundImage = 'url(gauge_wall_bg.png)');
+      img.src = 'problem_scene.png';
+      const step = (k) =>
+        [0, 1, 2, 3, 4].forEach((i) => $('s' + i)?.classList.toggle('on', i === k));
+      const T = [
+        [0, () => show('title')],
+        [
+          3,
+          () => {
+            show('demo');
+            sim({ type: 'state', text: 'live' });
+            step(0);
+            cap('', 'Look at a gauge for one second.', '看一眼仪表');
+          },
+        ],
+        [
+          4.5,
+          () => {
+            sim({ type: 'photo', gauge: 'P-1' });
+            step(1);
+          },
+        ],
+        [
+          7,
+          () => {
+            step(2);
+          },
+        ],
+        [
+          8,
+          () => {
+            const t = 'Label P-1. P-1 reads 3.1 bar. Fine.';
+            sim({ type: 'caption', text: t });
+            step(3);
+            cap('AI', t, 'P-1 读数 3.1 bar，正常');
+          },
+        ],
+        [
+          13,
+          () => {
+            $('photo').style.backgroundImage = 'url(../img/p2.jpg)';
+            step(0);
+            cap('', 'Next gauge.', '下一个仪表');
+          },
+        ],
+        [
+          14,
+          () => {
+            sim({ type: 'photo', gauge: 'P-2' });
+            step(1);
+          },
+        ],
+        [16, () => step(2)],
+        [
+          16.5,
+          () => {
+            const t = 'Label P-2. P-2 reads 4.6 bar. Over the limit of 4.0. Flag it?';
+            sim({ type: 'caption', text: t });
+            step(3);
+            cap('AI', t, '超出上限 4.0，要上报吗？');
+          },
+        ],
+        [21, () => cap('Wearer', '“Yes.”', '“是的。”')],
+        [
+          22,
+          () => {
+            const t = 'Flagged. Photo attached.';
+            sim({ type: 'caption', text: t });
+            step(4);
+            cap('AI', t, '已上报，附照片');
+          },
+        ],
+        [
+          25,
+          () => {
+            $('photo').style.backgroundImage = 'url(../img/t1.jpg)';
+            $('photo').style.backgroundSize = '45%';
+            $('photo').style.backgroundRepeat = 'no-repeat';
+            step(1);
+          },
+        ],
+        [
+          25.5,
+          () => {
+            const t = "Can't read it, move closer.";
+            sim({ type: 'caption', text: t });
+            step(3);
+            cap('AI', t, '看不清，请靠近');
+          },
+        ],
+        [
+          29,
+          () => {
+            sim({ type: 'key', key: 'Enter' });
+            step(-1);
+            cap('', 'Tap the touchpad: function panel.', '轻触触控板：功能面板');
+          },
+        ],
+        [30.3, () => sim({ type: 'key', key: 'ArrowDown' })],
+        [31.6, () => sim({ type: 'key', key: 'ArrowDown' })],
+        [32.9, () => sim({ type: 'key', key: 'ArrowUp' })],
+        [34.2, () => sim({ type: 'key', key: 'ArrowUp' })],
+        [
+          35.3,
+          () => {
+            sim({ type: 'key', key: 'Enter' });
+            step(4);
+            cap('', 'Report: 2 read, 1 flagged.', '报告：已读 2 个，上报 1 个');
+          },
+        ],
+        [39, () => show('arch')],
+        [39.6, () => $('a0').classList.add('on')],
+        [40.6, () => $('a1').classList.add('on')],
+        [41.6, () => $('a2').classList.add('on')],
+        [42.6, () => $('a3').classList.add('on')],
+        [48, () => show('report')],
+        [55, () => show('end')],
+      ];
+      window.startFilm = () => {
+        const t0 = performance.now();
+        T.forEach(([s, f]) => setTimeout(f, s * 1000));
+        window.filmEnd = t0 + 60000;
+      };
+      if (!/record/.test(location.search))
+        addEventListener('load', () => setTimeout(window.startFilm, 500));
+    </script>
+  </body>
+</html>

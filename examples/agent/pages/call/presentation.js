@@ -401,6 +401,9 @@ export function readingFromCaption(text, previous = null) {
   if (typeof text !== 'string') return previous;
   const limitOf = (t) => /limit(?: is| of)?\s+(\d+(?:\.\d+)?)/i.exec(t)?.[1] ?? '';
   const m = /\b([PT])\s*-?\s*(\d)\s+reads\s+(\d+(?:\.\d+)?)\s*(bar|degrees|°C|°)?/i.exec(text);
+  // A reading counts only when the reply opened with the same label ("Label P-1."); otherwise it is a guess.
+  const label = /^\s*label:?\s*(P-1|P-2|T-1)\b/i.exec(text)?.[1].toUpperCase();
+  if (m && label !== `${m[1].toUpperCase()}-${m[2]}`) return previous;
   if (m) {
     const unit = /bar/i.test(m[4] ?? '') ? 'bar' : '°C';
     // The code decides the verdict when the limit is known; the model's words are only a fallback.

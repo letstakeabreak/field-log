@@ -180,7 +180,8 @@ export function createPhotoSender(client, account, timeout = 12000) {
                 client.publish(
                   account.agentUserId,
                   JSON.stringify({
-                    message: 'Read the gauge in the latest photo. If none is visible, stay silent.',
+                    message:
+                      'Read the gauge in the latest photo. If no gauge is in the photo, reply with only a single period (.) and nothing else.',
                     priority: 'INTERRUPT',
                   }),
                   { channelType: 'USER', customType: 'user.transcription' },
