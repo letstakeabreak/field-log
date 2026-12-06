@@ -32,9 +32,8 @@ function matches(answer) {
   if (reading.unit !== undefined && reading.unit !== answer.unit) return false;
 
   const raw = reading.value;
-  const value = typeof raw === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(raw.trim())
-    ? Number(raw)
-    : raw;
+  const value =
+    typeof raw === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(raw.trim()) ? Number(raw) : raw;
   if (!Number.isFinite(value)) return false;
 
   // 소수의 부동소수점 표현 때문에 허용 오차 경계가 오답이 되지 않게 한다.

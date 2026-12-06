@@ -15,14 +15,20 @@ const value = Number.isFinite(requested) ? Math.min(scaleMax, Math.max(0, reques
 const dial = document.querySelector('#dial');
 const ctx = dial.getContext('2d');
 dial.dataset.value = String(value);
-dial.setAttribute('aria-label', `${id} 현재값 ${value} ${unit}, 정상 범위 ${normal[0]}부터 ${normal[1]} ${unit}`);
+dial.setAttribute(
+  'aria-label',
+  `${id} 현재값 ${value} ${unit}, 정상 범위 ${normal[0]}부터 ${normal[1]} ${unit}`,
+);
 
 const faceSize = 600;
 const center = faceSize / 2;
 const ink = '#1f2123';
 const needleColor = '#b51d17';
 const scaleAngle = (reading) => (0.75 + (reading / scaleMax) * 1.5) * Math.PI;
-const point = (radius, angle) => [center + radius * Math.cos(angle), center + radius * Math.sin(angle)];
+const point = (radius, angle) => [
+  center + radius * Math.cos(angle),
+  center + radius * Math.sin(angle),
+];
 
 function arc(radius, start, end, color, width) {
   ctx.beginPath();

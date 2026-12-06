@@ -1,6 +1,11 @@
 :root {
   color-scheme: light;
-  font-family: 'SF Pro Text', 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family:
+    'SF Pro Text',
+    'SF Pro',
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
   background: #fff;
   color: #1f2123;
 }

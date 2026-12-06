@@ -8,8 +8,13 @@ import { fileURLToPath } from 'node:url';
 
 const command = fileURLToPath(new URL('./eval.js', import.meta.url));
 const answerKey = new URL('./eval-answers.json', import.meta.url);
-const perfect = () => JSON.parse(readFileSync(answerKey, 'utf8'))
-  .map(({ file, gauge, value, unit }) => ({ file, gauge, value, unit }));
+const perfect = () =>
+  JSON.parse(readFileSync(answerKey, 'utf8')).map(({ file, gauge, value, unit }) => ({
+    file,
+    gauge,
+    value,
+    unit,
+  }));
 
 function run(t, content) {
   const dir = mkdtempSync(join(tmpdir(), 'field-eval-'));

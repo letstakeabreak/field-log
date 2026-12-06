@@ -54,7 +54,10 @@ if (typeof globalThis.WHIPSession !== 'function') {
             finish(new Error('The media connection failed.'));
         };
         const aborted = () => finish(new DOMException('Aborted', 'AbortError'));
-        const timer = setTimeout(() => finish(new Error('The media connection timed out.')), timeout);
+        const timer = setTimeout(
+          () => finish(new Error('The media connection timed out.')),
+          timeout,
+        );
         pc.addEventListener('connectionstatechange', check);
         signal?.addEventListener('abort', aborted, { once: true });
         check();
