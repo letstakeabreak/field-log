@@ -390,7 +390,7 @@ export function createCaptionReader() {
 }
 
 /**
- * Field Inspector: turn the agent's fixed reading sentence into a lens card.
+ * Rounds: turn the agent's fixed reading sentence into a lens card.
  * "P-2 reads 4.6 bar. Limit is 4.0. That's over. Should I flag it?" -> { gauge, value, verdict, over }.
  * "Flagged. Photo attached." updates the previous card. Anything else keeps it.
  */

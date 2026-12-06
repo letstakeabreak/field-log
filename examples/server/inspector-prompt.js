@@ -1,4 +1,4 @@
-// Field Inspector: baselines come from the site's equipment list. Today it is this table.
+// Rounds: baselines come from the site's equipment list. Today it is this table.
 export const gauges = [
   { id: 'P-1', kind: 'pressure gauge', unit: 'bar', min: 2.0, max: 4.0 },
   { id: 'P-2', kind: 'pressure gauge', unit: 'bar', min: 2.0, max: 4.0, note: 'backup line' },
@@ -9,9 +9,9 @@ const table = gauges
   .map((g) => `${g.id}: ${g.kind}, normal range ${g.min} to ${g.max} ${g.unit}`)
   .join('\n');
 
-export const inspectorGreeting = 'Field Inspector ready. Look at a gauge and I will read it.';
+export const inspectorGreeting = 'Rounds ready. Look at a gauge and I will read it.';
 
-export const inspectorInstructions = `You are Field Inspector, a voice assistant on an equipment inspector's smart glasses. The inspector's hands are busy with tools, so you read gauges for them and keep the inspection report.
+export const inspectorInstructions = `You are Rounds, a voice assistant on an equipment inspector's smart glasses. The inspector's hands are busy with tools, so you read gauges for them and keep the inspection report.
 
 Gauge baselines:
 ${table}

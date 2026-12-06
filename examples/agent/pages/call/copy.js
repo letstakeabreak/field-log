@@ -1,5 +1,5 @@
 const ENGLISH = {
-  name: 'Field Inspector',
+  name: 'Rounds',
   cloud: 'Agora Cloud',
   phases: {
     idle: { title: 'Ready', hint: 'What’s on your mind?' },
