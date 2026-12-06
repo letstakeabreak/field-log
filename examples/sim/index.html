@@ -1180,12 +1180,13 @@
         return;
       }
       if (audioTimer !== undefined) return;
-      let previousLevel;
+      let previousLevel, previousLocal;
       const sample = () => {
-        const { remote: level } = voice.getAudioLevels();
-        if (level === previousLevel) return;
+        const { remote: level, local } = voice.getAudioLevels();
+        if (level === previousLevel && local === previousLocal) return;
         previousLevel = level;
-        send({ type: 'audio', level });
+        previousLocal = local;
+        send({ type: 'audio', level, local });
       };
       sample();
       audioTimer = setInterval(sample, 200);
