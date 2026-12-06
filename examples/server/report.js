@@ -20,7 +20,11 @@ const CSV_COLUMNS = ['time', 'gauge', 'value', 'unit', 'status', 'note', 'photo 
 const cell = (v) => `"${String(v ?? '').replaceAll('"', '""')}"`;
 
 export function reportCsv() {
-  const lines = rows.map((r) => [r.time, r.gauge, r.value, r.unit, r.status, r.note, r.photo ? 'yes' : 'no'].map(cell).join(','));
+  const lines = rows.map((r) =>
+    [r.time, r.gauge, r.value, r.unit, r.status, r.note, r.photo ? 'yes' : 'no']
+      .map(cell)
+      .join(','),
+  );
   return '\uFEFF' + [CSV_COLUMNS.map(cell).join(','), ...lines].join('\r\n') + '\r\n';
 }
 
@@ -34,7 +38,13 @@ export const demoFlags = {
   p1: { key: '1', row: { gauge: 'P-1', value: '3.1', unit: 'bar', status: 'normal', note: '-' } },
   p2: {
     key: '2',
-    row: { gauge: 'P-2', value: '4.6', unit: 'bar', status: 'normal', note: 'backup line, limit 5 bar' },
+    row: {
+      gauge: 'P-2',
+      value: '4.6',
+      unit: 'bar',
+      status: 'normal',
+      note: 'backup line, limit 5 bar',
+    },
   },
   t1: { key: '3', row: { gauge: 'T-1', value: '92', unit: '°C', status: 'flagged', note: '-' } },
   reset: { key: '0' },

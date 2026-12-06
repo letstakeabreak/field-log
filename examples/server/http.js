@@ -153,7 +153,15 @@ export function createVoiceHandler({ service, authorize, allowedOrigins = [], lo
           return reply(200, { authorization: `Bearer ${process.env.BACKEND_API_TOKEN}` });
         const root = sim[1] === 'src' ? '../../src/' : '../sim/';
         const file = fileURLToPath(new URL(root + (sim[2] || 'index.html'), import.meta.url));
-        const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', json: 'application/json', glb: 'model/gltf-binary', jpg: 'image/jpeg', png: 'image/png', css: 'text/css' };
+        const types = {
+          html: 'text/html; charset=utf-8',
+          js: 'text/javascript',
+          json: 'application/json',
+          glb: 'model/gltf-binary',
+          jpg: 'image/jpeg',
+          png: 'image/png',
+          css: 'text/css',
+        };
         let data;
         try {
           data = await readFile(file);

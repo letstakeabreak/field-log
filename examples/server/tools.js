@@ -11,7 +11,13 @@ export function publicToolsURL(value) {
 }
 
 /** Session-scoped delivery. Only tools passed in `local` run in this server. */
-export function createToolRelay({ definitions, local = {}, url, callTimeout = 8000, waitTimeout = 10_000 }) {
+export function createToolRelay({
+  definitions,
+  local = {},
+  url,
+  callTimeout = 8000,
+  waitTimeout = 10_000,
+}) {
   const token = `Bearer ${randomBytes(32).toString('base64url')}`;
   const expected = Buffer.from(token);
   const calls = new Map();

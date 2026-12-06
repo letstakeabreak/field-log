@@ -53,6 +53,7 @@
       photoBusy: false,
       photoStatus: '',
       reading: null,
+      lastAi: '',
     },
     onLoad() {
       this.unloaded = false;
@@ -367,6 +368,7 @@
       const said = messages.filter((m) => m.role === 'assistant').at(-1);
       const reading = said && readingFromCaption(said.text, this.data.reading);
       if (reading && JSON.stringify(reading) !== JSON.stringify(this.data.reading)) this.setData({ reading });
+      if (said && said.text !== this.data.lastAi) this.setData({ lastAi: said.text });
       if (this.data.captionStatus !== source && (source === 'live' || !this.relayLive))
         this.setData({ captionStatus: source });
       if (!this.pageHidden && !this.data.cameraOpen) this.renderCaptions(Date.now());
@@ -608,11 +610,25 @@
 
     <view class="body {{(!cameraOpen && captionPage && (canControl || reviewAfterCall)) ? 'caption-body' : ''}}">
       <camera ink:if="{{cameraOpen}}" class="camera-preview"></camera>
-      <view ink:elif="{{reading && active && !readingCaptions}}" class="reading {{reading.over ? 'over' : ''}}">
-        <view class="corner tl"></view><view class="corner tr"></view><view class="corner bl"></view><view class="corner br"></view>
-        <text class="reading-gauge">{{reading.gauge}}</text>
-        <view class="reading-row"><text class="reading-mark">{{reading.over ? '!' : '✓'}}</text><text class="reading-value">{{reading.value}}</text></view>
-        <text class="reading-verdict">{{reading.verdict}}</text>
+      <view ink:elif="{{reading && active && !readingCaptions}}" class="lens">
+        <view class="sight {{photoBusy || reading.state === 'ask' ? 'strong' : ''}}">
+          <view class="corner tl"></view><view class="corner tr"></view><view class="corner bl"></view><view class="corner br"></view>
+        </view>
+        <view ink:if="{{photoBusy}}" class="label"><text class="label-meta">Reading {{reading.gauge}}…</text></view>
+        <view ink:elif="{{reading.state === 'ask'}}" class="label alert">
+          <text class="alert-title">! {{reading.gauge}} over limit</text>
+          <text class="label-meta">{{reading.value}}, limit {{reading.limit}}</text>
+          <view class="alert-actions"><text class="alert-action">Flag</text><text class="alert-action">It's fine</text></view>
+        </view>
+        <view ink:else class="label">
+          <view class="label-row"><text class="label-value">{{reading.value}}</text><text ink:if="{{reading.limit}}" class="label-meta">limit {{reading.limit}}</text></view>
+          <text class="label-verdict">{{reading.state === 'flagged' ? '! flagged, photo attached' : reading.state === 'fixed' ? '✓ in range, logged with your note' : '✓ in range'}}</text>
+        </view>
+        <view class="ornament">
+          <image class="ornament-mic" src="{{phase === 'muted' ? '/assets/microphone-off.svg' : '/assets/microphone.svg'}}" mode="aspectFit" />
+          <text class="ornament-state">{{title}}</text>
+          <text ink:if="{{lastAi}}" class="ornament-line">{{lastAi}}</text>
+        </view>
       </view>
       <view ink:elif="{{(canControl || reviewAfterCall) && captionPage}}" class="reader">
         <text ink:for="{{captionLines}}" class="caption-line">{{item}}</text>
@@ -718,23 +734,35 @@
   .body { width: 100%; flex: 1; min-height: 0; justify-content: center; }
   .caption-body { justify-content: flex-start; }
   .reader { width: 100%; }
-  /* Corner brackets, the same framing Rokid uses for "see and understand" results. */
-  .reading { position: relative; width: 100%; padding: 8px 14px; }
-  .corner { position: absolute; width: 14px; height: 14px; border-color: var(--color-text-primary); border-style: solid; border-width: 0; }
+  /* Rounds lens (aiui_ref monochrome-green.md): sight brackets over the real gauge, an attached label, a bottom ornament.
+     Black is transparent, so nothing here is an opaque panel. Colour never carries meaning alone: ✓ and ! always lead. */
+  .lens { width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+  .sight { position: relative; width: 200px; height: 110px; flex-shrink: 1; --sight: rgba(64, 255, 94, 0.48); }
+  .sight.strong { --sight: rgba(64, 255, 94, 0.72); }
+  .corner { position: absolute; width: 18px; height: 18px; border-color: var(--sight); border-style: solid; border-width: 0; }
   .tl { left: 0; top: 0; border-left-width: 2px; border-top-width: 2px; }
   .tr { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
   .bl { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; }
   .br { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
-  .reading-gauge { font-size: 15px; color: var(--color-text-secondary); }
-  .reading-value { font-size: 40px; line-height: 44px; font-weight: 700; }
-  .reading-verdict { font-size: 17px; line-height: 22px; }
-  .over .reading-verdict { font-weight: 700; }
-  .reading-row { display: flex; flex-direction: row; align-items: center; }
-  .reading-mark { font-size: 40px; line-height: 44px; font-weight: 700; width: 40px; }
-  .reading { animation: reading-in 300ms ease-out; }
-  .over .reading-mark { animation: reading-shake 400ms ease-in-out 2; }
-  @keyframes reading-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
-  @keyframes reading-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .label {
+    min-width: 200px; padding: 8px 12px; border-radius: 16px; flex-direction: column; align-items: center;
+    border-width: 1px; border-style: solid; border-color: rgba(64, 255, 94, 0.48); background-color: rgba(64, 255, 94, 0.06);
+  }
+  .alert { border-color: rgba(64, 255, 94, 0.72); }
+  .label-row { flex-direction: row; align-items: baseline; gap: 8px; }
+  .label-value { font-size: 22px; line-height: 26px; font-weight: 700; color: #40ff5e; }
+  .label-meta { font-size: 12px; line-height: 17px; color: rgba(64, 255, 94, 0.48); }
+  .label-verdict { font-size: 14px; line-height: 20px; font-weight: 500; color: rgba(64, 255, 94, 0.72); }
+  .alert-title { font-size: 16px; line-height: 20px; font-weight: 700; color: #40ff5e; }
+  .alert-actions { flex-direction: row; gap: 24px; margin-top: 4px; }
+  .alert-action { font-size: 14px; line-height: 20px; font-weight: 500; color: rgba(64, 255, 94, 0.72); }
+  .ornament {
+    max-width: 100%; padding: 3px 12px; border-radius: 999px; flex-direction: row; align-items: center; gap: 6px;
+    border-width: 1px; border-style: solid; border-color: rgba(64, 255, 94, 0.24);
+  }
+  .ornament-mic { width: 12px; height: 12px; flex-shrink: 0; --image-svg-tint: rgba(64, 255, 94, 0.72); }
+  .ornament-state { font-size: 11px; line-height: 15px; font-weight: 500; color: rgba(64, 255, 94, 0.72); flex-shrink: 0; }
+  .ornament-line { max-width: 300px; flex-shrink: 1; font-size: 11px; line-height: 15px; color: rgba(64, 255, 94, 0.48); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .caption-line { width: 100%; font-size: 19px; line-height: 25px; }
   .prompt { width: 100%; font-size: 17px; line-height: 22px; }
   .camera-preview { width: 100%; height: 100%; }

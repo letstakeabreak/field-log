@@ -6,11 +6,11 @@
 
 ## 1. 레인
 
-| 에이전트 | 맡는 경로 | 하는 일 |
-|---|---|---|
-| Claude Code | `examples/server/`, `examples/agent/` | ConvoAI 설정, logReading 도구, /report, 안경 앱 화면, 안경 통합 |
-| Codex (맥북, 브랜치 my-agent) | `tests/`, `examples/sim/`, `props/`, `scripts/eval*` | npm test 멈춤 원인, 시뮬레이터, 무대용 계기 HTML(P-1, P-2, T-1), 계기 판독 정답셋과 채점기 |
-| codex-mini (Mac mini, 브랜치 codex-mini) | `deck/images/` | 발표 이미지와 프롬프트(C5). 저장소를 clone해서 작업하고 codex-mini 브랜치에만 푸시합니다 |
+| 에이전트                                 | 맡는 경로                                            | 하는 일                                                                                    |
+| ---------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Claude Code                              | `examples/server/`, `examples/agent/`                | ConvoAI 설정, logReading 도구, /report, 안경 앱 화면, 안경 통합                            |
+| Codex (맥북, 브랜치 my-agent)            | `tests/`, `examples/sim/`, `props/`, `scripts/eval*` | npm test 멈춤 원인, 시뮬레이터, 무대용 계기 HTML(P-1, P-2, T-1), 계기 판독 정답셋과 채점기 |
+| codex-mini (Mac mini, 브랜치 codex-mini) | `deck/images/`                                       | 발표 이미지와 프롬프트(C5). 저장소를 clone해서 작업하고 codex-mini 브랜치에만 푸시합니다   |
 
 - 자기 레인 밖 파일은 고치지 않습니다. 필요하면 `docs/TASKS.md`에 할 일을 만들고 담당 레인을 적습니다.
 - `docs/TASKS.md`와 `docs/LOG.md`는 둘 다 고칠 수 있습니다. LOG.md는 맨 아래에 덧붙이기만 합니다.
