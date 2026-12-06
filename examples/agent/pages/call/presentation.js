@@ -398,11 +398,11 @@ export function createCaptionReader() {
  */
 export function readingFromCaption(text, previous = null) {
   if (typeof text !== 'string') return previous;
-  const limitOf = (t) => /limit(?: is)?\s+(\d+(?:\.\d+)?)/i.exec(t)?.[1] ?? '';
+  const limitOf = (t) => /limit(?: is| of)?\s+(\d+(?:\.\d+)?)/i.exec(t)?.[1] ?? '';
   const m = /\b([PT])\s*-?\s*(\d)\s+reads\s+(\d+(?:\.\d+)?)\s*(bar|degrees|°C|°)?/i.exec(text);
   if (m) {
     const unit = /bar/i.test(m[4] ?? '') ? 'bar' : '°C';
-    const within = /within range/i.test(text);
+    const within = /within range|\bfine\b/i.test(text);
     return {
       gauge: `${m[1].toUpperCase()}-${m[2]}`,
       value: `${m[3]} ${unit}`,
@@ -413,7 +413,7 @@ export function readingFromCaption(text, previous = null) {
   }
   // Interrupted with a new limit: "Got it, backup line, limit 5 bar. 4.6 is within range."
   const newLimit = limitOf(text);
-  if (previous && newLimit && /within range/i.test(text))
+  if (previous && newLimit && /within range|\bfine\b/i.test(text))
     return { ...previous, limit: newLimit, state: 'fixed', over: false };
   if (previous && /^flagged\b/i.test(text.trim()))
     return { ...previous, state: 'flagged', over: true };
