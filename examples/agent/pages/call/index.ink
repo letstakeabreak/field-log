@@ -73,7 +73,27 @@
         const r = this.data.reading;
         const shown = r && now < (this.showUntil || 0);
         const hud = this.data.photoBusy ? 'lock' : r?.state === 'ask' ? 'over' : !shown ? 'seek' : r.state === 'flagged' ? 'flag' : r.state === 'fixed' ? 'fix' : 'ok';
-        if (hud !== this.data.hud) this.setData({ hud });
+        if (hud !== this.data.hud) {
+          this.setData({ hud });
+          this.earcon(hud);
+          this.overAgainAt = hud === 'over' ? now + 3000 : 0;
+        }
+        // Over limit with no answer: one more low pulse after 3 s.
+        if (this.overAgainAt && now >= this.overAgainAt) {
+          this.overAgainAt = 0;
+          if (this.data.hud === 'over') this.earcon('over');
+        }
+        // The call starts itself on page open; if it fails or the server drops it, retry at 2, 4, then 8 s.
+        if (this.data.active) this.retryAt = 0;
+        else if (!this.userEnded && this.data.orbAction === 'start' && (this.data.phase === 'failed' || this.data.phase === 'stopped')) {
+          if (!this.retryAt) { this.retryDelay = 2000; this.retryAt = now + 2000; }
+          else if (now >= this.retryAt) {
+            this.retryDelay = Math.min(this.retryDelay * 2, 8000);
+            this.retryAt = now + this.retryDelay;
+            this.earcon('error');
+            this.activateOrb();
+          }
+        }
         // Proactive reading: every 8 s take a frame by itself. Pause while the agent talks or waits for yes or no.
         if (this.data.canControl && this.data.photoReady && !this.data.photoBusy && !this.photoController &&
           this.data.phase === 'listening' && this.data.reading?.state !== 'ask' && now >= (this.nextAutoPhotoAt || 0)) {
@@ -235,8 +255,21 @@
     // Taps only end the call, or start it again after it ended.
     tapLens() {
       if (this.data.closing || this.unloaded) return;
+      this.userEnded = this.data.active;
       if (this.data.active) this.stop();
       else this.activateOrb();
+    },
+    // Every lens state also has a short sound, so the wearer never has to look (docs/sounds.md).
+    earcon(state) {
+      const file = { lock: 'lock', ok: 'in-range', over: 'over', flag: 'done', fix: 'pencil', failed: 'error', error: 'error' }[state];
+      if (!file || this.unloaded) return;
+      try {
+        this.sounds ??= {};
+        this.sounds[file] ??= new Sound(`/assets/sounds/${file}.wav`);
+        this.sounds[file].play();
+      } catch {
+        // A missing sound file must never break the lens.
+      }
     },
     onShow() {
       this.readWindowInfo();
@@ -250,6 +283,7 @@
     },
     onUnload() {
       if (this.autoStart != null) clearTimeout(this.autoStart);
+      for (const sound of Object.values(this.sounds ?? {})) sound.destroy?.();
       clearInterval(this.rollTimer);
       this.unloaded = true;
       void this.releaseForExit();
