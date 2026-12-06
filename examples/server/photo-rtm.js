@@ -158,7 +158,10 @@ export function createPhotoSender(client, account, timeout = 12000) {
           clearTimeout(timer);
           active = undefined;
           // An image in the context is not a user turn, so the LLM stays silent. Ask for one reply per photo.
-          if (result === 'received')
+          // No nagging: after one "Can't read it", stay quiet until a reading lands or the wearer speaks.
+          const lastTurn = globalThis.lastTurn;
+          const nagged = lastTurn?.role !== 'user' && /can'?t read/i.test(lastTurn?.text ?? '');
+          if (result === 'received' && !nagged)
             void Promise.resolve()
               .then(() =>
                 client.publish(

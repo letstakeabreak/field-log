@@ -337,6 +337,15 @@ export function createSessionService({
       const trial = photoTrial === undefined ? null : { photoTrial, photoId: randomUUID() };
       record.photoPending = true;
       try {
+        // ConvoAI stops acking after 10 images in one agent context (total_user_images: 10, 2026-12-06 log).
+        // Swap in a fresh agent on the same channel before that, so a round never stalls.
+        record.images = (record.images ?? 0) + 1;
+        if (record.images > 8 && record.agent) {
+          log('agent.recycle', { sessionId: id, images: record.images });
+          await record.agent.stop();
+          await record.agent.start();
+          record.images = 1;
+        }
         await record.captions.sendPhoto(image, type, trial);
         lookup(id, owner);
         rememberPhoto(`data:${type};base64,${image}`);

@@ -171,7 +171,13 @@ export function createCaptionBrowser({ executablePath } = {}) {
           const subscriber = createAgoraRtmTranscripts({ RTM: SessionRtm });
           const feed = subscriber.connect({
             connection: { ...account, token: () => globalThis.readCaptionToken() },
-            onUpdate: (messages) => void globalThis.updateCaptions(messages).catch(() => {}),
+            onUpdate: (messages) => {
+              const last = messages[messages.length - 1];
+              globalThis.lastTurn = last
+                ? { role: last.role ?? last.speaker, text: String(last.text ?? '') }
+                : null;
+              void globalThis.updateCaptions(messages).catch(() => {});
+            },
             onState: ({ status }) => void globalThis.updateCaptionState(status).catch(() => {}),
           });
           globalThis.captionSubscription = feed;
