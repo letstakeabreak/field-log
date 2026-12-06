@@ -5,7 +5,7 @@
   import wx from 'wx';
   import { captureInkPhoto, capturePhoto } from './photo.js';
   import configuration from '../../configuration.js';
-  import { changedFields, createCaptionReader, presentCall } from './presentation.js';
+  import { changedFields, createCaptionReader, presentCall, readingFromCaption } from './presentation.js';
 
   const copy = getCallCopy(configuration.provider);
 
@@ -52,6 +52,7 @@
       photoReady: false,
       photoBusy: false,
       photoStatus: '',
+      reading: null,
     },
     onLoad() {
       this.unloaded = false;
@@ -363,6 +364,9 @@
     showCaptions(messages, source) {
       if (!this.reader || !messages.length) return;
       this.reader.ingest(messages, source);
+      const said = messages.filter((m) => m.role === 'assistant').at(-1);
+      const reading = said && readingFromCaption(said.text, this.data.reading);
+      if (reading && JSON.stringify(reading) !== JSON.stringify(this.data.reading)) this.setData({ reading });
       if (this.data.captionStatus !== source && (source === 'live' || !this.relayLive))
         this.setData({ captionStatus: source });
       if (!this.pageHidden && !this.data.cameraOpen) this.renderCaptions(Date.now());
@@ -604,6 +608,12 @@
 
     <view class="body {{(!cameraOpen && captionPage && (canControl || reviewAfterCall)) ? 'caption-body' : ''}}">
       <camera ink:if="{{cameraOpen}}" class="camera-preview"></camera>
+      <view ink:elif="{{reading && active && !readingCaptions}}" class="reading {{reading.over ? 'over' : ''}}">
+        <view class="corner tl"></view><view class="corner tr"></view><view class="corner bl"></view><view class="corner br"></view>
+        <text class="reading-gauge">{{reading.gauge}}</text>
+        <view class="reading-row"><text class="reading-mark">{{reading.over ? '!' : '✓'}}</text><text class="reading-value">{{reading.value}}</text></view>
+        <text class="reading-verdict">{{reading.verdict}}</text>
+      </view>
       <view ink:elif="{{(canControl || reviewAfterCall) && captionPage}}" class="reader">
         <text ink:for="{{captionLines}}" class="caption-line">{{item}}</text>
       </view>
@@ -708,6 +718,23 @@
   .body { width: 100%; flex: 1; min-height: 0; justify-content: center; }
   .caption-body { justify-content: flex-start; }
   .reader { width: 100%; }
+  /* Corner brackets, the same framing Rokid uses for "see and understand" results. */
+  .reading { position: relative; width: 100%; padding: 8px 14px; }
+  .corner { position: absolute; width: 14px; height: 14px; border-color: var(--color-text-primary); border-style: solid; border-width: 0; }
+  .tl { left: 0; top: 0; border-left-width: 2px; border-top-width: 2px; }
+  .tr { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
+  .bl { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; }
+  .br { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
+  .reading-gauge { font-size: 15px; color: var(--color-text-secondary); }
+  .reading-value { font-size: 40px; line-height: 44px; font-weight: 700; }
+  .reading-verdict { font-size: 17px; line-height: 22px; }
+  .over .reading-verdict { font-weight: 700; }
+  .reading-row { display: flex; flex-direction: row; align-items: center; }
+  .reading-mark { font-size: 40px; line-height: 44px; font-weight: 700; width: 40px; }
+  .reading { animation: reading-in 300ms ease-out; }
+  .over .reading-mark { animation: reading-shake 400ms ease-in-out 2; }
+  @keyframes reading-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
+  @keyframes reading-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   .caption-line { width: 100%; font-size: 19px; line-height: 25px; }
   .prompt { width: 100%; font-size: 17px; line-height: 22px; }
   .camera-preview { width: 100%; height: 100%; }

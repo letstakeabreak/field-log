@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { demoJump, reportCsv, reportPage, reportRows } from './report.js';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { ServiceError } from './sessions.js';
 import { errorInfo } from './logging.js';
@@ -121,6 +124,53 @@ export function createVoiceHandler({ service, authorize, allowedOrigins = [], lo
         response.writeHead(204);
         response.end();
         return;
+      }
+      if (request.method === 'GET' && (path === '/report' || path === '/report.json')) {
+        route = path;
+        const html = path === '/report';
+        response.writeHead(200, {
+          'Content-Type': html ? 'text/html; charset=utf-8' : 'application/json',
+          'Cache-Control': 'no-store',
+        });
+        return response.end(html ? reportPage : JSON.stringify(reportRows()));
+      }
+      // Same rows as a spreadsheet file: opens directly in Google Sheets or Excel.
+      if (request.method === 'GET' && path === '/report.csv') {
+        route = path;
+        response.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="inspection-report.csv"',
+          'Cache-Control': 'no-store',
+        });
+        return response.end(reportCsv());
+      }
+      // Glasses simulator: static files, loopback only because config.json carries the demo token.
+      const sim = request.method === 'GET' && /^\/(sim|src)\/([\w./-]*)$/.exec(path);
+      if (sim && !path.includes('..')) {
+        if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(request.headers.host ?? ''))
+          throw new ServiceError(403, 'LOCAL_ONLY');
+        if (path === '/sim/config.json')
+          return reply(200, { authorization: `Bearer ${process.env.BACKEND_API_TOKEN}` });
+        const root = sim[1] === 'src' ? '../../src/' : '../sim/';
+        const file = fileURLToPath(new URL(root + (sim[2] || 'index.html'), import.meta.url));
+        const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', json: 'application/json', glb: 'model/gltf-binary', jpg: 'image/jpeg', png: 'image/png', css: 'text/css' };
+        let data;
+        try {
+          data = await readFile(file);
+        } catch {
+          throw new ServiceError(404, 'NOT_FOUND');
+        }
+        response.writeHead(200, {
+          'Content-Type': types[file.split('.').pop()] ?? 'application/octet-stream',
+          'Cache-Control': 'no-store',
+        });
+        return response.end(data);
+      }
+      const demo = request.method === 'GET' && /^\/demo\/([a-z0-9]+)$/.exec(path);
+      if (demo) {
+        const result = demoJump(demo[1]);
+        if (!result) throw new ServiceError(404, 'NOT_FOUND');
+        return reply(200, result);
       }
       if (request.method !== 'POST') throw new ServiceError(405, 'METHOD_NOT_ALLOWED');
       const toolRoute = /^\/voice\/sessions\/([\da-f-]{36})\/tools\/(invoke|next|result)$/.exec(

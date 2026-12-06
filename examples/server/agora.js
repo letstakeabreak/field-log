@@ -3,7 +3,10 @@ import agoraToken from 'agora-token';
 import { isAgoraUid } from '../../src/agora.js';
 import { historySnapshot } from '../../src/transcripts.js';
 import { errorInfo, redactDiagnostics } from './logging.js';
-import { seoulGuideGreeting, seoulGuideInstructions } from './seoul-guide-prompt.js';
+import {
+  inspectorGreeting as seoulGuideGreeting,
+  inspectorInstructions as seoulGuideInstructions,
+} from './inspector-prompt.js';
 
 const { ConvoAITokenBuilder } = agoraToken;
 

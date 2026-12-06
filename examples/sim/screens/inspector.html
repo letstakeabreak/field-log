@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Field Inspector lens</title>
+<!-- Lens screen contract (see ../README.md): 480x352, black = transparent on the real lens, green #40ff5e only.
+     The simulator calls window.onSim(event) and reads window.SIM_FLAGS. -->
+<style>
+html,body{margin:0;width:480px;height:352px;background:#000;color:#40ff5e;font:20px "HarmonyOS Sans SC","Noto Sans CJK KR",system-ui,sans-serif;overflow:hidden}
+#top{position:absolute;left:16px;top:12px;right:16px;display:flex;justify-content:space-between;font-size:16px;opacity:.7}
+#card{position:absolute;left:16px;right:16px;top:56px;padding:14px 18px;display:none}
+.c{position:absolute;width:18px;height:18px;border:0 solid #40ff5e}.tl{left:0;top:0;border-width:2px 0 0 2px}.tr{right:0;top:0;border-width:2px 2px 0 0}.bl{left:0;bottom:0;border-width:0 0 2px 2px}.br{right:0;bottom:0;border-width:0 2px 2px 0}
+#g{font-size:18px;opacity:.7}#v{font-size:56px;font-weight:700;line-height:1.1}#s{font-size:22px;margin-top:4px}
+.flag #s{background:#40ff5e;color:#000;display:inline-block;padding:0 8px;border-radius:4px}
+#cap{position:absolute;left:16px;right:16px;bottom:14px;font-size:18px;line-height:1.3;max-height:74px;overflow:hidden}
+</style>
+<div id="top"><span>FIELD INSPECTOR</span><span id="st">idle</span></div>
+<div id="card"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><div id="g"></div><div id="v"></div><div id="s"></div></div>
+<div id="cap"></div>
+<script>
+const $=id=>document.getElementById(id);
+function card(g,v,s,flag){$('card').style.display='block';$('card').className=flag?'flag':'';$('g').textContent=g;$('v').textContent=v;$('s').textContent=s}
+// One flag per feature. `photo` is sent through the live call when one is running;
+// `lens` and `caption` are the scripted fallback shown when it is not.
+window.SIM_FLAGS={
+  p1:{label:'P-1 in range',photo:'p1',demo:'p1',lens:['P-1','3.1 bar','WITHIN RANGE · LOGGED'],caption:'P-1 reads 3.1 bar. Within range. Logged.'},
+  p2ask:{label:'P-2 over, AI asks',photo:'p2',lens:['P-2','4.6 bar','OVER 4.0 · FLAG?',true],caption:"P-2 reads 4.6 bar. Limit is 4.0. That's over. Should I flag it?"},
+  p2fix:{label:'Interrupt, new limit',world:'p2',demo:'p2',lens:['P-2','4.6 bar','LIMIT 5.0 · LOGGED'],caption:'Got it, backup line, limit 5 bar. 4.6 is within range. Logged as normal with your note.'},
+  t1ask:{label:'T-1 over',photo:'t1',lens:['T-1','92 °C','OVER 80 · FLAG?',true],caption:'T-1 reads 92 degrees. Limit is 80. Flag it?'},
+  t1flag:{label:'Flag confirmed',world:'t1',demo:'t1',lens:['T-1','92 °C','FLAGGED · PHOTO ATTACHED',true],caption:'Flagged. Photo attached.'},
+  reset:{label:'Reset report',demo:'reset',lens:null,caption:''},
+};
+window.onSim=e=>{
+  if(e.type==='state')$('st').textContent=e.text;
+  if(e.type==='caption'){$('cap').textContent=e.text;
+    const m=/\b([PT]-\d)\s+reads\s+([\d.]+)\s*(bar|degrees|°C)?/i.exec(e.text);
+    if(m){const over=/over|limit is|flag/i.test(e.text)&&!/within range/i.test(e.text);card(m[1].toUpperCase(),m[2]+' '+(m[3]==='bar'?'bar':'°C'),over?'OVER LIMIT · FLAG?':'WITHIN RANGE · LOGGED',over)}
+    else if(/^flagged/i.test(e.text))$('s').textContent='FLAGGED · PHOTO ATTACHED';}
+  if(e.type==='flag'){const f=SIM_FLAGS[e.name];if(!f)return;if(f.lens)card(...f.lens);else $('card').style.display='none';$('cap').textContent=f.caption}
+  if(e.type==='photo')$('st').textContent=e.text;
+};
+</script></html>

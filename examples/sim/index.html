@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rokid Glasses Simulator for trying lens screens in the browser</title>
+<meta name="description" content="Load a lens screen, look at a gauge, talk to the AI and jump to any scene. A browser simulator for Rokid Glasses apps built with Agora voice.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C1C1E'/%3E%3Cg fill='none' stroke='%2340FF5E' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='4' y='12' width='10' height='8' rx='2.5'/%3E%3Crect x='18' y='12' width='10' height='8' rx='2.5'/%3E%3Cpath d='M14 15h4'/%3E%3C/g%3E%3C/svg%3E">
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}</script>
+<!-- Design: DESIGN.local.md in this folder (tokens, components, states). -->
+<style>
+:root{--bg:#000;--surface:#1C1C1E;--raised:#2C2C2E;--text:#F5F5F7;--text2:#A1A1A6;--divider:#38383A;--accent:#2F7CF6;--accent-hover:#4A8DF8;--danger:#FF453A}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.45 "SF Pro Text","SF Pro",-apple-system,BlinkMacSystemFont,"Pretendard Variable",Pretendard,sans-serif;letter-spacing:-0.015em;display:grid;grid-template-rows:56px 1fr;word-break:keep-all;overflow-wrap:break-word}
+button{font:inherit;letter-spacing:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* toolbar */
+header{display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid var(--divider)}
+h1{font:600 16px/1 "SF Pro Display","SF Pro",-apple-system,sans-serif;letter-spacing:-0.02em;margin:0;display:flex;align-items:center;gap:8px}
+.spacer{flex:1}
+.status{display:flex;align-items:center;gap:8px;color:var(--text2);font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--text2)}
+.status[data-state=connecting] .dot{background:linear-gradient(90deg,var(--text2) 50%,transparent 50%)}
+.status[data-state=live] .dot{background:var(--text);border-color:var(--text)}
+.status[data-state=live]{color:var(--text)}
+.status[data-state=error]{color:var(--danger)}
+.btn{height:44px;padding:0 16px;border-radius:12px;background:var(--surface);display:inline-flex;align-items:center;gap:8px;font-weight:500;transition:background .2s ease-out}
+.btn:hover{background:var(--raised)}
+.btn:active{background:var(--divider)}
+.btn[disabled]{color:var(--text2);opacity:.5;cursor:default}
+.btn[disabled]:hover{background:var(--surface)}
+.pill{height:48px;padding:0 24px;border-radius:999px;font-weight:600}
+.primary{background:var(--accent);color:#fff}
+.primary:hover{background:var(--accent-hover)}
+.primary.end{background:var(--surface);color:var(--danger)}
+.primary.end:hover{background:var(--raised)}
+
+/* menu */
+.menu{position:relative}
+.menu ul{position:absolute;top:52px;left:0;min-width:220px;margin:0;padding:8px;list-style:none;background:var(--surface);border:1px solid var(--divider);border-radius:12px;z-index:5;display:none}
+.menu[data-open] ul{display:block}
+.menu li{height:44px;padding:0 12px;border-radius:8px;display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+.menu li:hover,.menu li[data-active]{background:var(--raised)}
+.menu li svg{visibility:hidden}
+.menu li[aria-selected=true] svg{visibility:visible}
+
+/* layout */
+main{display:grid;grid-template-columns:1fr 320px;min-height:0}
+#stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;min-width:0;min-height:0}
+#view{position:relative;width:min(100%,calc((100vh - 56px - 48px - 48px) * 1.6));aspect-ratio:16/10;background:var(--surface);border-radius:18px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#world,#still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#still{display:none}
+#empty{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:32px;text-align:center;color:var(--text2)}
+#crop{position:absolute;left:25%;top:25%;width:50%;height:50%;border:1px solid var(--text2);border-radius:8px;pointer-events:none;display:none}
+#view[data-crop] #crop{display:block}
+#lens{position:relative;width:480px;height:352px;border:0;mix-blend-mode:screen;transform:scale(var(--lens-scale,1));flex:none}
+header .seg{width:240px}
+#three{position:absolute;inset:0;display:none;cursor:grab;touch-action:none}
+#view[data-mode=product] #three{display:block}
+#view[data-mode=product] :is(#world,#still,#empty,#crop){display:none!important}
+#view[data-mode=product] #lens{position:absolute;visibility:hidden}
+#said{min-height:24px;max-width:640px;text-align:center;color:var(--text2);margin:0}
+#said[data-has]{color:var(--text)}
+
+aside{border-left:1px solid var(--divider);padding:16px;overflow:auto;display:flex;flex-direction:column;gap:32px}
+section{display:flex;flex-direction:column;gap:8px}
+h2{font:600 16px/1.35 "SF Pro Text","SF Pro",-apple-system,sans-serif;letter-spacing:-0.02em;margin:0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--surface);border-radius:12px;padding:4px;gap:4px}
+.seg button{height:36px;border-radius:8px;font-weight:500;color:var(--text2);transition:background .2s ease-out}
+.seg button[aria-checked=true]{background:var(--raised);color:var(--text)}
+.row{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.switch{width:44px;height:26px;border-radius:999px;background:var(--surface);border:1px solid var(--divider);position:relative;transition:background .2s ease-out}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--text2);transition:transform .2s ease-out,background .2s ease-out}
+.switch[aria-checked=true]{background:var(--raised)}
+.switch[aria-checked=true]::after{transform:translateX(18px);background:var(--text)}
+.scenes{display:flex;flex-direction:column}
+.scenes button{min-height:44px;padding:8px;border-radius:12px;display:flex;align-items:center;gap:12px;text-align:left;border-bottom:0;transition:background .2s ease-out}
+.scenes button:hover{background:var(--surface)}
+.scenes button[aria-current=true]{background:var(--raised)}
+.scenes button svg{margin-left:auto;visibility:hidden}
+.scenes button[aria-current=true] svg{visibility:visible}
+kbd{font:500 14px/1 "SF Mono",ui-monospace,monospace;min-width:24px;height:24px;border-radius:8px;background:var(--surface);border:1px solid var(--divider);display:inline-flex;align-items:center;justify-content:center;color:var(--text2);flex:none}
+.note{color:var(--text2);font-size:14px;margin:0}
+a.btn{text-decoration:none;color:inherit;justify-content:center}
+#photoMsg{min-height:20px}
+#photoMsg[data-error]{color:var(--danger)}
+
+@media (max-width:1067px){body{grid-template-rows:auto 1fr;height:auto}main{grid-template-columns:1fr}aside{border-left:0;border-top:1px solid var(--divider)}header{flex-wrap:wrap;padding:8px 16px}#view{width:100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-glasses" viewBox="0 0 24 24"><rect x="2" y="9" width="8" height="6" rx="2"/><rect x="14" y="9" width="8" height="6" rx="2"/><path d="M10 11.5h4"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.25"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6 4h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 4 6a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M10 12h5M10 16h5"/></symbol>
+</svg>
+
+<header>
+  <h1><svg class="i" style="color:var(--text)"><use href="#i-glasses"/></svg>Rokid Glasses Simulator</h1>
+  <div class="menu" id="screenMenu">
+    <button class="btn" id="screenBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Lens screen"><span id="screenName">Field Inspector</span><svg class="i"><use href="#i-chevron"/></svg></button>
+    <ul role="listbox" id="screenList" aria-label="Lens screens" tabindex="-1"></ul>
+  </div>
+  <div class="spacer"></div>
+  <div class="seg" id="mode" role="radiogroup" aria-label="View">
+    <button role="radio" data-v="product" aria-checked="false" tabindex="-1">Glasses</button>
+    <button role="radio" data-v="wearer" aria-checked="true">Wearer view</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="status" id="status" data-state="idle" role="status"><span class="dot"></span><span id="statusText">Not connected</span></div>
+  <button class="btn pill primary" id="call"><svg class="i"><use href="#i-phone"/></svg><span id="callText">Start call</span></button>
+</header>
+
+<main>
+  <div id="stage">
+    <div id="view" data-mode="wearer">
+      <video id="world" autoplay muted playsinline aria-label="What the wearer sees"></video>
+      <img id="still" alt="Test gauge the wearer is looking at">
+      <div id="empty">Camera is off. Pick a gauge on the right, or allow camera access.</div>
+      <div id="crop"></div>
+      <iframe id="lens" title="Lens display, 480 by 352"></iframe>
+      <div id="three" role="img" aria-label="3D model of Rokid Glasses. Drag to turn."></div>
+    </div>
+    <p id="said" aria-live="polite">The AI's words appear here.</p>
+  </div>
+
+  <aside>
+    <section>
+      <h2>Looking at</h2>
+      <div class="seg" id="source" role="radiogroup" aria-label="What the wearer is looking at">
+        <button role="radio" data-v="cam" aria-checked="true">Camera</button>
+        <button role="radio" data-v="p1" aria-checked="false" tabindex="-1">P-1</button>
+        <button role="radio" data-v="p2" aria-checked="false" tabindex="-1">P-2</button>
+        <button role="radio" data-v="t1" aria-checked="false" tabindex="-1">T-1</button>
+      </div>
+      <button class="btn" id="photo" disabled><svg class="i"><use href="#i-camera"/></svg>Take photo<span class="spacer"></span><kbd aria-hidden="true">↵</kbd></button>
+      <p class="note" id="photoMsg" aria-live="polite">Start a call to send photos to the AI.</p>
+      <div class="row"><span id="cropLabel">Show the zoom area</span><button class="switch" id="cropSwitch" role="switch" aria-checked="false" aria-labelledby="cropLabel"></button></div>
+    </section>
+
+    <section>
+      <h2>Scenes</h2>
+      <div class="scenes" id="flags"></div>
+      <p class="note" id="flagNote">Without a call, a scene plays from the script and writes its report row.</p>
+    </section>
+
+    <section>
+      <a class="btn" href="/report" target="report"><svg class="i"><use href="#i-doc"/></svg>Open the inspection report</a>
+    </section>
+  </aside>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createAgoraVoiceSession, createHttpVoiceBackend } from '/src/voice.js';
+
+const $ = (id) => document.getElementById(id);
+const lens = $('lens');
+const send = (event) => { lens.contentWindow?.onSim?.(event); requestAnimationFrame(() => window.simLensPaint?.()); };
+const SCREENS = [{ file: 'inspector', name: 'Field Inspector' }];
+const CHECK = '<svg class="i"><use href="#i-check"/></svg>';
+
+// --- status copy (DESIGN.local.md section 5) --------------------------------
+const STATUS = {
+  idle: 'Not connected',
+  connecting: 'Connecting…',
+  live: 'Live. The AI can hear you.',
+  error: 'Could not start the call. Check the server and try again.',
+};
+function setStatus(state) {
+  $('status').dataset.state = state;
+  $('statusText').textContent = STATUS[state];
+  const live = state === 'live';
+  $('call').classList.toggle('end', live);
+  $('callText').textContent = live ? 'End call' : 'Start call';
+  $('call').disabled = state === 'connecting';
+  $('photo').disabled = !live;
+  $('photoMsg').removeAttribute('data-error');
+  $('photoMsg').textContent = live ? 'Press Return to send what the wearer sees.' : 'Start a call to send photos to the AI.';
+  $('flagNote').textContent = live
+    ? 'In a call, a scene sends the real photo to the AI.'
+    : 'Without a call, a scene plays from the script and writes its report row.';
+  send({ type: 'state', text: live ? 'live' : state === 'connecting' ? 'starting' : 'idle' });
+}
+function say(text) {
+  $('said').textContent = text || "The AI's words appear here.";
+  $('said').toggleAttribute('data-has', Boolean(text));
+}
+
+// --- 3D glasses: the real model, decimated from 3d_glasses/tripo_v2/rokid_glasses_v3.blend ---
+{
+  const el = $('three'), scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(28, 1.6, 0.001, 10);
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.7; el.append(r.domElement);
+  scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+  const c = new OrbitControls(cam, r.domElement); c.enablePan = false; c.enableDamping = true; c.minDistance = 0.18; c.maxDistance = 0.7;
+  let hud, glow = false;
+  // The HUD plane shows what the lens iframe shows: its boxes and text are redrawn onto a 480x352 canvas.
+  const cv = Object.assign(document.createElement('canvas'), { width: 480, height: 352 }), g2 = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
+  window.simLensPaint = () => {
+    const doc = lens.contentDocument, win = lens.contentWindow; if (!doc?.body) return;
+    g2.globalAlpha = 1; g2.fillStyle = '#000'; g2.fillRect(0, 0, 480, 352);
+    const alpha = (e) => { let a = 1; for (; e && e.nodeType === 1; e = e.parentElement) a *= Number(win.getComputedStyle(e).opacity); return a; };
+    for (const e of doc.body.querySelectorAll('*')) {
+      const st = win.getComputedStyle(e), b = e.getBoundingClientRect(); if (st.display === 'none' || !b.width) continue;
+      g2.globalAlpha = alpha(e);
+      if (st.backgroundColor !== 'rgba(0, 0, 0, 0)') { g2.fillStyle = st.backgroundColor; g2.beginPath(); g2.roundRect(b.x, b.y, b.width, b.height, parseFloat(st.borderRadius) || 0); g2.fill(); }
+      for (const [side, x, y, w, h] of [['Top', b.x, b.y, b.width, 0], ['Bottom', b.x, b.bottom, b.width, 0], ['Left', b.x, b.y, 0, b.height], ['Right', b.right, b.y, 0, b.height]]) {
+        const lw = parseFloat(st[`border${side}Width`]); if (!lw) continue;
+        g2.fillStyle = st[`border${side}Color`];
+        g2.fillRect(side === 'Right' ? x - lw : x, side === 'Bottom' ? y - lw : y, w || lw, h || lw);
+      }
+      g2.fillStyle = st.color; g2.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`; g2.textBaseline = 'alphabetic';
+      for (const n of e.childNodes) {
+        if (n.nodeType !== 3 || !n.data.trim()) continue;
+        const range = doc.createRange(); let from = 0, line;
+        for (let i = 1; i <= n.length; i++) { // split the text node into its rendered lines
+          range.setStart(n, from); range.setEnd(n, i); const rects = range.getClientRects();
+          if (rects.length > 1 || i === n.length) { const end = rects.length > 1 ? i - 1 : i; range.setEnd(n, end); line = range.getBoundingClientRect(); if (line.bottom <= 352) g2.fillText(n.data.slice(from, end), line.x, line.bottom - line.height * 0.22); from = end; if (end < i) i--; }
+        }
+      }
+    }
+    tex.needsUpdate = true; draw();
+  };
+  const rim = new THREE.DirectionalLight(0xffffff, 2.5); rim.position.set(-0.3, 0.4, -0.2); scene.add(rim);
+  const draw = () => r.render(scene, cam);
+  const draco = new DRACOLoader().setDecoderPath('https://unpkg.com/three@0.170.0/examples/jsm/libs/draco/');
+  new GLTFLoader().setDRACOLoader(draco).load('/sim/glasses.glb', (g) => {
+    g.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.name === 'Plane') return void (o.visible = false);
+      const name = o.material.name;
+      if (name === 'Lens_Glass') o.material = new THREE.MeshPhysicalMaterial({ color: 0x0b0d0c, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.35, envMapIntensity: 1.2 });
+      else if (name === 'HUD') { o.material = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); hud = o.material; hud.opacity = glow ? 1 : 0; }
+      else o.material = new THREE.MeshStandardMaterial({ color: 0x2c2c2e, roughness: 0.38, metalness: 0.15, envMapIntensity: 1.4 });
+    });
+    const box = new THREE.Box3().setFromObject(g.scene), mid = box.getCenter(new THREE.Vector3());
+    g.scene.position.sub(mid); scene.add(g.scene);
+    cam.position.set(0.16, 0.07, 0.34); c.update(); draw();
+  }, undefined, (e) => console.warn('glasses model failed to load', e));
+  window.simLensGlow = (on) => { glow = on; if (hud) hud.opacity = on ? 1 : 0; window.simLensPaint(); };
+  new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; if (!w) return; r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); draw(); }).observe(el);
+  r.setAnimationLoop(() => { if (el.clientWidth && c.update()) draw(); });
+}
+
+// --- view mode ---------------------------------------------------------------
+const modes = [...$('mode').children];
+function setMode(v) { modes.forEach((b) => { const on = b.dataset.v === v; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }); $('view').dataset.mode = v; window.simLensPaint?.(); }
+modes.forEach((b, i) => { b.onclick = () => setMode(b.dataset.v); b.onkeydown = (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const n = modes[1 - i]; n.focus(); setMode(n.dataset.v); e.stopPropagation(); }; });
+
+// --- lens scale follows the view frame --------------------------------------
+new ResizeObserver(([e]) => lens.style.setProperty('--lens-scale', Math.min(1.4, (e.contentRect.width * 0.62) / 480).toFixed(3))).observe($('view'));
+
+// --- screen menu (custom listbox) -------------------------------------------
+{
+  const menu = $('screenMenu'), btn = $('screenBtn'), list = $('screenList');
+  let active = 0, current = 0;
+  list.innerHTML = SCREENS.map((s, i) => `<li role="option" id="scr${i}" aria-selected="${i === 0}">${s.name}${CHECK}</li>`).join('');
+  const items = [...list.children];
+  const open = (on) => { menu.toggleAttribute('data-open', on); btn.setAttribute('aria-expanded', on); if (on) { active = current; mark(); list.focus(); } else btn.focus(); };
+  const mark = () => items.forEach((li, i) => li.toggleAttribute('data-active', i === active));
+  const pick = (i) => { current = i; items.forEach((li, j) => li.setAttribute('aria-selected', j === i)); $('screenName').textContent = SCREENS[i].name; open(false); loadScreen(SCREENS[i].file); };
+  btn.onclick = () => open(!menu.hasAttribute('data-open'));
+  items.forEach((li, i) => (li.onclick = () => pick(i)));
+  list.onkeydown = (e) => {
+    if (e.key === 'ArrowDown') active = (active + 1) % items.length;
+    else if (e.key === 'ArrowUp') active = (active + items.length - 1) % items.length;
+    else if (e.key === 'Enter' || e.key === ' ') return pick(active);
+    else if (e.key === 'Escape') return open(false);
+    else return;
+    e.preventDefault(); e.stopPropagation(); mark();
+  };
+  addEventListener('pointerdown', (e) => { if (menu.hasAttribute('data-open') && !menu.contains(e.target)) { menu.removeAttribute('data-open'); btn.setAttribute('aria-expanded', false); } });
+}
+
+// --- scenes (flags declared by the lens screen) -----------------------------
+function loadScreen(file) {
+  lens.src = `/sim/screens/${file}.html`;
+  lens.onload = () => {
+    const flags = lens.contentWindow.SIM_FLAGS ?? {};
+    $('flags').replaceChildren(...Object.entries(flags).map(([name, f], i) => {
+      const b = document.createElement('button');
+      b.dataset.flag = name;
+      b.innerHTML = `<kbd aria-hidden="true">${i + 1}</kbd><span>${f.label}</span>${CHECK}`;
+      b.onclick = () => jump(name);
+      return b;
+    }));
+    if (!Object.keys(flags).length) $('flags').innerHTML = '<p class="note">This screen has no scenes yet. Add SIM_FLAGS to it.</p>';
+    setStatus($('status').dataset.state);
+    const m = /flag=([\w-]+)/.exec(location.hash); if (m) jump(m[1]);
+  };
+}
+async function jump(name) {
+  const f = lens.contentWindow.SIM_FLAGS?.[name]; if (!f) return;
+  history.replaceState(null, '', `#flag=${name}`);
+  for (const b of $('flags').children) b.setAttribute('aria-current', b.dataset.flag === name);
+  if (f.photo || f.world) setSource(f.photo ?? f.world);
+  if (sessionId && f.photo) return takePhoto();
+  send({ type: 'flag', name }); say(f.caption); window.simLensGlow(Boolean(f.lens));
+  if (!sessionId && f.demo) await fetch(`/demo/${f.demo}`).catch(() => {});
+}
+addEventListener('hashchange', () => { const m = /flag=([\w-]+)/.exec(location.hash); if (m) jump(m[1]); });
+
+// --- what the wearer is looking at ------------------------------------------
+const radios = [...$('source').children];
+async function setSource(v) {
+  radios.forEach((b) => { const on = b.dataset.v === v; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+  $('empty').style.display = 'none';
+  if (v === 'cam') {
+    $('still').style.display = 'none';
+    try { $('world').srcObject ??= await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 800 } }); }
+    catch { if (currentSource() === 'cam') $('empty').style.display = 'flex'; }
+  } else { $('still').src = `/sim/img/${v}.jpg`; $('still').style.display = 'block'; }
+}
+radios.forEach((b, i) => {
+  b.onclick = () => setSource(b.dataset.v);
+  b.onkeydown = (e) => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+    const n = radios[(i + d + radios.length) % radios.length]; n.focus(); setSource(n.dataset.v); e.stopPropagation();
+  };
+});
+const currentSource = () => radios.find((b) => b.getAttribute('aria-checked') === 'true').dataset.v;
+function frameBase64() {
+  const still = currentSource() !== 'cam', el = still ? $('still') : $('world');
+  const w = still ? el.naturalWidth : el.videoWidth, h = still ? el.naturalHeight : el.videoHeight;
+  if (!w) throw new Error('NO_FRAME');
+  const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(el, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+}
+$('cropSwitch').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-checked') !== 'true'; e.currentTarget.setAttribute('aria-checked', on); $('view').toggleAttribute('data-crop', on); };
+
+// --- voice call through the same backend the glasses use --------------------
+const { authorization } = await (await fetch('/sim/config.json')).json();
+const backend = createHttpVoiceBackend({ baseURL: location.origin, allowPrivateHttp: true, authorization: async () => authorization });
+let voice, sessionId, captions;
+async function startCall() {
+  setStatus('connecting');
+  voice = createAgoraVoiceSession({
+    backend: { ...backend, async createSession(o) { const r = await backend.createSession({ ...o, captionMode: 'relay' }); sessionId = r.id; return r; } },
+    timeout: 45000, microphoneMode: 'full-duplex',
+  });
+  try { await voice.start(); } catch (e) { console.warn('call start failed', e); voice = sessionId = null; return setStatus('error'); }
+  setStatus('live'); window.simLensGlow(true);
+  captions = new AbortController(); pollCaptions(sessionId, captions.signal);
+}
+async function pollCaptions(id, signal) {
+  let after = 0, last = '';
+  while (!signal.aborted) {
+    try {
+      const f = await backend.getCaptions({ sessionId: id, after, signal }); after = f.revision;
+      const m = f.messages.filter((x) => x.role === 'assistant').at(-1);
+      if (m && m.text !== last) { last = m.text; send({ type: 'caption', text: m.text }); say(m.text); }
+    } catch { if (!signal.aborted) await new Promise((r) => setTimeout(r, 1000)); }
+  }
+}
+async function endCall() {
+  captions?.abort(); try { await voice?.stop(); } catch {}
+  voice = sessionId = null; setStatus('idle'); window.simLensGlow(false);
+}
+async function takePhoto() {
+  if (!sessionId) return;
+  const msg = $('photoMsg'); msg.removeAttribute('data-error'); msg.textContent = 'Sending photo…';
+  try { await backend.sendPhoto({ sessionId, image: frameBase64() }); msg.textContent = 'Photo sent. The AI is reading it.'; }
+  catch (e) { console.warn('photo failed', e); msg.setAttribute('data-error', ''); msg.textContent = 'Photo did not send. Try again.'; }
+}
+$('call').onclick = () => (voice ? endCall() : startCall());
+$('photo').onclick = takePhoto;
+addEventListener('keydown', (e) => {
+  if (e.target.closest('.menu, .seg') || e.metaKey || e.ctrlKey) return;
+  if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') takePhoto();
+  const names = Object.keys(lens.contentWindow?.SIM_FLAGS ?? {});
+  if (/^[1-9]$/.test(e.key) && names[e.key - 1]) jump(names[e.key - 1]);
+});
+loadScreen(SCREENS[0].file); setSource('cam');
+if (/view=glasses/.test(location.search)) setMode('product');
+</script>
+</html>

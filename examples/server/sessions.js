@@ -4,6 +4,8 @@ import { agoraEndpoint, isAgoraUid } from '../../src/agora.js';
 import { createWhipToken } from './token.js';
 import { toolDefinitions } from '../../src/tool-schema.js';
 import { createToolRelay, publicToolsURL } from './tools.js';
+import { inspectorTools } from './inspector-prompt.js';
+import { logReading, rememberPhoto } from './report.js';
 import { createLiveCaptions } from './live-captions.js';
 import { ServiceError } from './errors.js';
 import { errorInfo } from './logging.js';
@@ -158,6 +160,8 @@ export function createSessionService({
       let definitions;
       try {
         definitions = toolDefinitions(tools);
+        // Server-owned report tool: always offered when Agora can reach this backend.
+        if (toolsRoot) definitions = [...definitions, ...toolDefinitions(inspectorTools)];
       } catch {
         throw new ServiceError(400, 'INVALID_TOOLS');
       }
@@ -184,6 +188,7 @@ export function createSessionService({
       if (definitions.length)
         record.tools = createToolRelay({
           definitions,
+          local: { logReading },
           url: `${toolsRoot}/voice/sessions/${id}/tools/invoke`,
         });
       const rtm = {
@@ -334,6 +339,7 @@ export function createSessionService({
       try {
         await record.captions.sendPhoto(image, type, trial);
         lookup(id, owner);
+        rememberPhoto(`data:${type};base64,${image}`);
         log('photo.received', { sessionId: id, bytes: buf.length, ...trial });
         return { received: true };
       } finally {

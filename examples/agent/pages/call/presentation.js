@@ -388,3 +388,29 @@ export function createCaptionReader() {
 
   return { ingest, tick, move, view, setLayout, hold, jumpToLatest };
 }
+
+/**
+ * Field Inspector: turn the agent's fixed reading sentence into a lens card.
+ * "P-2 reads 4.6 bar. Limit is 4.0. That's over. Should I flag it?" -> { gauge, value, verdict, over }.
+ * "Flagged. Photo attached." updates the previous card. Anything else keeps it.
+ */
+export function readingFromCaption(text, previous = null) {
+  if (typeof text !== 'string') return previous;
+  const m = /\b([PT])\s*-?\s*(\d)\s+reads\s+(\d+(?:\.\d+)?)\s*(bar|degrees|°C|°)?/i.exec(text);
+  if (m) {
+    const unit = /bar/i.test(m[4] ?? '') ? 'bar' : '°C';
+    const within = /within range/i.test(text);
+    const limit = /limit(?: is)?\s+(\d+(?:\.\d+)?)/i.exec(text)?.[1];
+    return {
+      gauge: `${m[1].toUpperCase()}-${m[2]}`,
+      value: `${m[3]} ${unit}`,
+      verdict: within ? (limit ? `LIMIT ${limit}, LOGGED` : 'WITHIN RANGE, LOGGED') : `OVER LIMIT${limit ? ` ${limit}` : ''}, FLAG?`,
+      over: !within,
+    };
+  }
+  // Interrupted with a new limit: "Got it, backup line, limit 5 bar. 4.6 is within range."
+  const newLimit = /limit(?: is)?\s+(\d+(?:\.\d+)?)/i.exec(text)?.[1];
+  if (previous && newLimit && /within range/i.test(text)) return { ...previous, verdict: `LIMIT ${newLimit}, LOGGED`, over: false };
+  if (previous && /^flagged\b/i.test(text.trim())) return { ...previous, verdict: 'FLAGGED, PHOTO ATTACHED', over: true };
+  return previous;
+}

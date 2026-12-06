@@ -6,13 +6,19 @@ export async function encodeForRtm(image, mimeType) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   // The RTM payload has a 32 KiB ceiling, including the base64 text and its JSON envelope.
+  // Zoom read: keep the centre half of the frame so a small gauge keeps its pixels in 32 KiB.
+  const zoom = 0.5;
+  const w = source.naturalWidth * zoom;
+  const h = source.naturalHeight * zoom;
+  const x = (source.naturalWidth - w) / 2;
+  const y = (source.naturalHeight - h) / 2;
   for (const edge of [1280, 1024, 800, 640, 480, 320]) {
-    const scale = Math.min(1, edge / Math.max(source.naturalWidth, source.naturalHeight));
-    canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+    const scale = Math.min(1, edge / Math.max(w, h));
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(source, x, y, w, h, 0, 0, canvas.width, canvas.height);
     for (const quality of [0.8, 0.6, 0.42]) {
       const data = canvas.toDataURL('image/jpeg', quality).split(',')[1];
       if (data && data.length <= 31 * 1024) return data;
