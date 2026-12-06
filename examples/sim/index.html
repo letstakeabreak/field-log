@@ -322,7 +322,9 @@
       width: 480px;
       height: 352px;
       border: 0;
-      mix-blend-mode: screen;
+      mix-blend-mode: normal;
+      z-index: 2147483647;
+      background: transparent;
       transform: translate(-50%, -50%) scale(var(--lens-scale, 1));
     }
     #view[data-mode='wearer'][data-source='still'] #scene {
@@ -991,6 +993,7 @@
         b.tabIndex = on ? 0 : -1;
       });
       $('view').dataset.mode = v;
+      lens.contentDocument?.documentElement.classList.toggle('wearer', v === 'wearer');
       window.simLensPaint?.();
     }
     modes.forEach((b, i) => {
@@ -1068,6 +1071,7 @@
     function loadScreen(file) {
       lens.src = `/sim/screens/${file}.html`;
       lens.onload = () => {
+        lens.contentDocument?.documentElement.classList.toggle('wearer', $('view').dataset.mode === 'wearer');
         const flags = lens.contentWindow.SIM_FLAGS ?? {};
         $('flags').replaceChildren(
           ...Object.entries(flags).map(([name, f], i) => {
