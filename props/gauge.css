@@ -1,0 +1,33 @@
+:root {
+  color-scheme: light;
+  font-family: 'SF Pro Text', 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #fff;
+  color: #1f2123;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+}
+
+main {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(36px, 7vmin, 64px);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+canvas {
+  display: block;
+  width: min(calc(100vw - 32px), calc(100svh - clamp(36px, 7vmin, 64px) * 1.1 - 40px), 960px);
+  aspect-ratio: 1;
+}
