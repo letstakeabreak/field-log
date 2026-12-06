@@ -50,4 +50,4 @@ Run `npm run check` to validate the source. The glasses app is based on [Lily’
 
 - The demo video combines a laptop screen recording (the lens UI in the browser simulator, captions, and the `/report` page) with phone footage of the wearer and the gauges. It was not recorded through the companion phone app, because no Android phone was available for pairing and AR recording.
 - Gauge readings are checked against a small labelled photo set (`scripts/eval*`). They are not validated on industrial gauges in a real plant.
-- The lens font is Galmuri (SIL Open Font License 1.1, https://github.com/quiple/galmuri).
+- Lens text uses Roboto (Apache License 2.0) for Latin letters and digits and Noto Sans KR (SIL Open Font License 1.1) for Korean.
