@@ -6,8 +6,9 @@ export async function encodeForRtm(image, mimeType) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   // The RTM payload has a 32 KiB ceiling, including the base64 text and its JSON envelope.
-  // Zoom read: keep the centre half of the frame so a small gauge keeps its pixels in 32 KiB.
-  const zoom = 0.5;
+  // Send the whole frame: a centre-half crop cut the gauge label and needle at 30 cm (2026-12-06).
+  // Grayscale and lower JPEG quality buy back the pixels inside 32 KiB.
+  const zoom = 1;
   const w = source.naturalWidth * zoom;
   const h = source.naturalHeight * zoom;
   const x = (source.naturalWidth - w) / 2;
@@ -18,8 +19,10 @@ export async function encodeForRtm(image, mimeType) {
     canvas.height = Math.max(1, Math.round(h * scale));
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.filter = 'grayscale(1)';
     ctx.drawImage(source, x, y, w, h, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.8, 0.6, 0.42]) {
+    ctx.filter = 'none';
+    for (const quality of [0.7, 0.55, 0.42, 0.32]) {
       const data = canvas.toDataURL('image/jpeg', quality).split(',')[1];
       if (data && data.length <= 31 * 1024) return data;
     }
