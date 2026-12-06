@@ -589,7 +589,7 @@
   <view ink:if="{{closing}}" class="screen closing-screen"><text class="prompt">Closing…</text></view>
   <view ink:else class="screen tone-{{orbColor}}" bindtap="activateSelection">
     <view ink:if="{{!active && !reviewAfterCall}}" class="home-heading">
-      <image class="home-tower" src="/assets/namsan-tower.svg" mode="aspectFit" />
+      <image class="home-tower" src="/assets/gauge.svg" mode="aspectFit" />
       <view class="home-title">
         <text class="name">{{copy.name}}</text>
         <text class="state">{{title}}</text>
@@ -601,7 +601,7 @@
       <text ink:else class="speaker">{{!cameraOpen && captionPage && (canControl || reviewAfterCall) ? (captionSpeaker === 'user' ? 'You' : copy.name) : copy.name}}</text>
       <text ink:if="{{!cameraOpen && !readingCaptions && !photoStatus && ((canControl && photoReady) || reviewAfterCall)}}" class="hint">Swipe to select</text>
       <view class="agent-state">
-        <image class="status-tower" src="/assets/namsan-tower.svg" mode="aspectFit" />
+        <image class="status-tower" src="/assets/gauge.svg" mode="aspectFit" />
         <text class="state">{{title}}</text>
       </view>
     </view>
@@ -707,8 +707,8 @@
   .home-heading { gap: 10px; }
   .home-title { flex: 1; }
   .home-tower, .status-tower { flex-shrink: 0; --image-svg-tint: var(--tower-tint); }
-  .home-tower { width: 38px; height: 52px; }
-  .status-tower { width: 16px; height: 22px; }
+  .home-tower { width: 44px; height: 44px; }
+  .status-tower { width: 20px; height: 20px; }
   .name { font-size: 24px; line-height: 28px; font-weight: 600; }
   .version, .hint, .state { font-size: 14px; color: var(--color-text-secondary); }
   .version { align-self: flex-start; }
