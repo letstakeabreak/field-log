@@ -9,7 +9,8 @@
 | 에이전트 | 맡는 경로 | 하는 일 |
 |---|---|---|
 | Claude Code | `examples/server/`, `examples/agent/` | ConvoAI 설정, logReading 도구, /report, 안경 앱 화면, 안경 통합 |
-| Codex | `tests/`, `examples/sim/`, `props/`, `scripts/eval*`, `deck/images/` | npm test 멈춤 원인, 시뮬레이터, 무대용 계기 HTML(P-1, P-2, T-1), 계기 판독 정답셋과 채점기, 발표 이미지와 프롬프트 |
+| Codex (맥북, 브랜치 my-agent) | `tests/`, `examples/sim/`, `props/`, `scripts/eval*` | npm test 멈춤 원인, 시뮬레이터, 무대용 계기 HTML(P-1, P-2, T-1), 계기 판독 정답셋과 채점기 |
+| codex-mini (Mac mini, 브랜치 codex-mini) | `deck/images/` | 발표 이미지와 프롬프트(C5). 저장소를 clone해서 작업하고 codex-mini 브랜치에만 푸시합니다 |
 
 - 자기 레인 밖 파일은 고치지 않습니다. 필요하면 `docs/TASKS.md`에 할 일을 만들고 담당 레인을 적습니다.
 - `docs/TASKS.md`와 `docs/LOG.md`는 둘 다 고칠 수 있습니다. LOG.md는 맨 아래에 덧붙이기만 합니다.
@@ -28,7 +29,7 @@
 
 - `.env`, `configuration.local.js`, 키와 토큰이 든 파일은 읽지도 옮기지도 않습니다. 키 값을 출력하지 않습니다.
 - 푸시하지 않습니다. 브랜치를 바꾸지 않고, stash나 reset을 하지 않습니다.
-- Codex는 이 맥북에서만 돌립니다. Mac mini로 rsync하지 않습니다.
+- 맥북 Codex는 이 맥북에서 돌립니다. Mac mini에는 rsync하지 않고, codex-mini는 원격 저장소 clone으로만 작업합니다.
 - 서버(8788)와 cloudflared 터널은 Claude가 띄워 둔 것입니다. 끄거나 재시작하지 않습니다.
 - 화면 문구와 문서에 중간점, 대시, "획기적" 같은 빈 수식어를 쓰지 않습니다. 재지 않은 숫자는 적지 않습니다.
 
@@ -39,7 +40,7 @@
 
 ## 5. 원격 저장소 (비공개 `field-log`, 원격 이름 `field`)
 
-- 브랜치는 `my-agent` 하나만 씁니다. 새 브랜치나 PR은 만들지 않습니다.
+- 브랜치는 `my-agent`와 `codex-mini` 두 개만 씁니다. PR은 만들지 않고, codex-mini는 Claude가 확인 뒤 my-agent에 합칩니다.
 - 푸시 전에 `git pull --rebase field my-agent`를 하고, 충돌이 자기 레인 밖 파일에서 나면 멈추고 이슈로 알립니다.
 - 푸시: `git push field my-agent`. 강제 푸시는 금지입니다.
 - 푸시 직전 검사: `git diff --cached --name-only`에 `.env`, `configuration.local.js`, `*.pem`이 없어야 합니다.
