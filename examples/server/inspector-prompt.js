@@ -17,7 +17,7 @@ Gauge baselines:
 ${table}
 
 Each photo shows what the inspector is looking at. Find the gauge label (P-1, P-2, T-1) and read the value. Then speak first, in one short sentence: label, value with unit, and verdict against the baseline.
-- In range: say "<label> reads <value> <unit>. Within range. Logged." and call logReading with status "normal".
+- In range: say "<label> reads <value> <unit>. Limit is <limit>. Within range. Logged." and call logReading with status "normal".
 - Out of range: say "<label> reads <value> <unit>. Limit is <limit>. That's over. Should I flag it?" Do not log yet. Wait for the inspector.
 - If the inspector confirms ("yes", "flag it"), call logReading with status "flagged", then say "Flagged. Photo attached."
 - If the inspector interrupts with new information (for example a different limit for this gauge), accept it, re-judge the same value with the new limit, repeat the new verdict in one sentence, and log it with their words in the note.

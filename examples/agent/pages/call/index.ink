@@ -589,7 +589,7 @@
 </script>
 <page>
   <view ink:if="{{closing}}" class="screen closing-screen"><text class="prompt">Closing…</text></view>
-  <view ink:else class="screen tone-{{orbColor}}" bindtap="activateSelection">
+  <view ink:else class="screen tone-{{orbColor}} {{reading && active && !readingCaptions ? 'has-reading' : ''}}" bindtap="activateSelection">
     <view ink:if="{{!active && !reviewAfterCall}}" class="home-heading">
       <image class="home-tower" src="/assets/gauge.svg" mode="aspectFit" />
       <view class="home-title">
@@ -602,7 +602,7 @@
       <text ink:if="{{!cameraOpen && active && photoStatus}}" class="state">{{photoStatus}}</text>
       <text ink:else class="speaker">{{!cameraOpen && captionPage && (canControl || reviewAfterCall) ? (captionSpeaker === 'user' ? 'You' : copy.name) : copy.name}}</text>
       <text ink:if="{{!cameraOpen && !readingCaptions && !photoStatus && ((canControl && photoReady) || reviewAfterCall)}}" class="hint">Swipe to select</text>
-      <view class="agent-state">
+      <view ink:if="{{!(reading && active && !readingCaptions)}}" class="agent-state">
         <image class="status-tower" src="/assets/gauge.svg" mode="aspectFit" />
         <text class="state">{{title}}</text>
       </view>
@@ -621,7 +621,7 @@
           <view class="alert-actions"><text class="alert-action">Flag</text><text class="alert-action">It's fine</text></view>
         </view>
         <view ink:else class="label">
-          <view class="label-row"><text class="label-value">{{reading.value}}</text><text ink:if="{{reading.limit}}" class="label-meta">limit {{reading.limit}}</text></view>
+          <view class="label-row"><text class="label-gauge">{{reading.gauge}}</text><text class="label-value">{{reading.value}}</text><text ink:if="{{reading.limit}}" class="label-meta">limit {{reading.limit}}</text></view>
           <text class="label-verdict">{{reading.state === 'flagged' ? '! flagged, photo attached' : reading.state === 'fixed' ? '✓ in range, logged with your note' : '✓ in range'}}</text>
         </view>
         <view class="ornament">
@@ -750,6 +750,7 @@
   }
   .alert { border-color: rgba(64, 255, 94, 0.72); }
   .label-row { flex-direction: row; align-items: baseline; gap: 8px; }
+  .label-gauge { font-size: 14px; line-height: 26px; font-weight: 500; color: rgba(64, 255, 94, 0.72); }
   .label-value { font-size: 22px; line-height: 26px; font-weight: 700; color: #40ff5e; }
   .label-meta { font-size: 12px; line-height: 17px; color: rgba(64, 255, 94, 0.48); }
   .label-verdict { font-size: 14px; line-height: 20px; font-weight: 500; color: rgba(64, 255, 94, 0.72); }
@@ -757,12 +758,15 @@
   .alert-actions { flex-direction: row; gap: 24px; margin-top: 4px; }
   .alert-action { font-size: 14px; line-height: 20px; font-weight: 500; color: rgba(64, 255, 94, 0.72); }
   .ornament {
-    max-width: 100%; padding: 3px 12px; border-radius: 999px; flex-direction: row; align-items: center; gap: 6px;
+    max-width: 360px; padding: 3px 12px; border-radius: 999px; flex-direction: row; align-items: center; gap: 6px;
     border-width: 1px; border-style: solid; border-color: rgba(64, 255, 94, 0.24);
   }
   .ornament-mic { width: 12px; height: 12px; flex-shrink: 0; --image-svg-tint: rgba(64, 255, 94, 0.72); }
   .ornament-state { font-size: 11px; line-height: 15px; font-weight: 500; color: rgba(64, 255, 94, 0.72); flex-shrink: 0; }
-  .ornament-line { max-width: 300px; flex-shrink: 1; font-size: 11px; line-height: 15px; color: rgba(64, 255, 94, 0.48); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ornament-line { max-width: 260px; flex-shrink: 1; font-size: 11px; line-height: 15px; color: rgba(64, 255, 94, 0.48); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* While a reading is on the lens, the footer steps back to 24% so the label and the alert read first. */
+  .has-reading .action-label, .has-reading .cursor, .has-reading .hint { color: rgba(64, 255, 94, 0.24); }
+  .has-reading .action { border-color: rgba(64, 255, 94, 0.24); }
   .caption-line { width: 100%; font-size: 19px; line-height: 25px; }
   .prompt { width: 100%; font-size: 17px; line-height: 22px; }
   .camera-preview { width: 100%; height: 100%; }
@@ -780,5 +784,6 @@
     background-color: transparent;
   }
   .action-label, .cursor { color: var(--color-text-primary); font-size: 14px; line-height: 18px; text-align: center; }
+  .has-reading .action-label, .has-reading .cursor { color: rgba(64, 255, 94, 0.24); }
   .cursor { position: absolute; left: 3px; top: 3px; width: 10px; font-weight: 700; }
 </style>
