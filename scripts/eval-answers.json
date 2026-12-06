@@ -1,0 +1,82 @@
+[
+  {
+    "file": "props/shots/p1.png",
+    "gauge": "P-1",
+    "value": 3.1,
+    "unit": "bar",
+    "tolerance": 0.1,
+    "source": "무대용 HTML 캡처"
+  },
+  {
+    "file": "props/shots/p1-2_0.png",
+    "gauge": "P-1",
+    "value": 2,
+    "unit": "bar",
+    "tolerance": 0.1,
+    "source": "무대용 HTML 캡처"
+  },
+  {
+    "file": "props/shots/p1-3_8.png",
+    "gauge": "P-1",
+    "value": 3.8,
+    "unit": "bar",
+    "tolerance": 0.1,
+    "source": "무대용 HTML 캡처"
+  },
+  {
+    "file": "props/shots/p2.png",
+    "gauge": "P-2",
+    "value": 4.6,
+    "unit": "bar",
+    "tolerance": 0.1,
+    "source": "무대용 HTML 캡처"
+  },
+  {
+    "file": "props/shots/p2-2_5.png",
+    "gauge": "P-2",
+    "value": 2.5,
+    "unit": "bar",
+    "tolerance": 0.1,
+    "source": "무대용 HTML 캡처"
+  },
+  {
+    "file": "props/shots/t1.png",
+    "gauge": "T-1",
+    "value": 92,
+    "unit": "°C",
+    "tolerance": 2,
+    "source": "무대용 HTML 캡처"
+  },
+  {
+    "file": "props/shots/t1-48.png",
+    "gauge": "T-1",
+    "value": 48,
+    "unit": "°C",
+    "tolerance": 2,
+    "source": "무대용 HTML 캡처"
+  },
+  {
+    "file": "examples/sim/img/p1.jpg",
+    "gauge": "P-1",
+    "value": 3.1,
+    "unit": "bar",
+    "tolerance": 0.1,
+    "source": "시뮬레이터 계기 이미지"
+  },
+  {
+    "file": "examples/sim/img/p2.jpg",
+    "gauge": "P-2",
+    "value": 4.6,
+    "unit": "bar",
+    "tolerance": 0.1,
+    "source": "시뮬레이터 계기 이미지"
+  },
+  {
+    "file": "examples/sim/img/t1.jpg",
+    "gauge": "T-1",
+    "value": 92,
+    "unit": "°C",
+    "tolerance": 2,
+    "source": "시뮬레이터 계기 이미지"
+  }
+]
