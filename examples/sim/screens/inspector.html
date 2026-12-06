@@ -1,38 +1,519 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Field Inspector lens</title>
-<!-- Lens screen contract (see ../README.md): 480x352, black = transparent on the real lens, green #40ff5e only.
-     The simulator calls window.onSim(event) and reads window.SIM_FLAGS. -->
-<style>
-html,body{margin:0;width:480px;height:352px;background:#000;color:#40ff5e;font:20px "HarmonyOS Sans SC","Noto Sans CJK KR",system-ui,sans-serif;overflow:hidden}
-#top{position:absolute;left:16px;top:12px;right:16px;display:flex;justify-content:space-between;font-size:16px;opacity:.7}
-#card{position:absolute;left:16px;right:16px;top:56px;padding:14px 18px;display:none}
-.c{position:absolute;width:18px;height:18px;border:0 solid #40ff5e}.tl{left:0;top:0;border-width:2px 0 0 2px}.tr{right:0;top:0;border-width:2px 2px 0 0}.bl{left:0;bottom:0;border-width:0 0 2px 2px}.br{right:0;bottom:0;border-width:0 2px 2px 0}
-#g{font-size:18px;opacity:.7}#v{font-size:56px;font-weight:700;line-height:1.1}#s{font-size:22px;margin-top:4px}
-.flag #s{background:#40ff5e;color:#000;display:inline-block;padding:0 8px;border-radius:4px}
-#cap{position:absolute;left:16px;right:16px;bottom:14px;font-size:18px;line-height:1.3;max-height:74px;overflow:hidden}
-</style>
-<div id="top"><span>FIELD INSPECTOR</span><span id="st">idle</span></div>
-<div id="card"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><div id="g"></div><div id="v"></div><div id="s"></div></div>
-<div id="cap"></div>
-<script>
-const $=id=>document.getElementById(id);
-function card(g,v,s,flag){$('card').style.display='block';$('card').className=flag?'flag':'';$('g').textContent=g;$('v').textContent=v;$('s').textContent=s}
-// One flag per feature. `photo` is sent through the live call when one is running;
-// `lens` and `caption` are the scripted fallback shown when it is not.
-window.SIM_FLAGS={
-  p1:{label:'P-1 in range',photo:'p1',demo:'p1',lens:['P-1','3.1 bar','WITHIN RANGE · LOGGED'],caption:'P-1 reads 3.1 bar. Within range. Logged.'},
-  p2ask:{label:'P-2 over, AI asks',photo:'p2',lens:['P-2','4.6 bar','OVER 4.0 · FLAG?',true],caption:"P-2 reads 4.6 bar. Limit is 4.0. That's over. Should I flag it?"},
-  p2fix:{label:'Interrupt, new limit',world:'p2',demo:'p2',lens:['P-2','4.6 bar','LIMIT 5.0 · LOGGED'],caption:'Got it, backup line, limit 5 bar. 4.6 is within range. Logged as normal with your note.'},
-  t1ask:{label:'T-1 over',photo:'t1',lens:['T-1','92 °C','OVER 80 · FLAG?',true],caption:'T-1 reads 92 degrees. Limit is 80. Flag it?'},
-  t1flag:{label:'Flag confirmed',world:'t1',demo:'t1',lens:['T-1','92 °C','FLAGGED · PHOTO ATTACHED',true],caption:'Flagged. Photo attached.'},
-  reset:{label:'Reset report',demo:'reset',lens:null,caption:''},
-};
-window.onSim=e=>{
-  if(e.type==='state')$('st').textContent=e.text;
-  if(e.type==='caption'){$('cap').textContent=e.text;
-    const m=/\b([PT]-\d)\s+reads\s+([\d.]+)\s*(bar|degrees|°C)?/i.exec(e.text);
-    if(m){const over=/over|limit is|flag/i.test(e.text)&&!/within range/i.test(e.text);card(m[1].toUpperCase(),m[2]+' '+(m[3]==='bar'?'bar':'°C'),over?'OVER LIMIT · FLAG?':'WITHIN RANGE · LOGGED',over)}
-    else if(/^flagged/i.test(e.text))$('s').textContent='FLAGGED · PHOTO ATTACHED';}
-  if(e.type==='flag'){const f=SIM_FLAGS[e.name];if(!f)return;if(f.lens)card(...f.lens);else $('card').style.display='none';$('cap').textContent=f.caption}
-  if(e.type==='photo')$('st').textContent=e.text;
-};
-</script></html>
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Rounds lens</title>
+  <!-- 480 by 352 logical pixels. Black represents a transparent lens. -->
+  <style>
+    @font-face {
+      font-family: Roboto;
+      src: url('../fonts/Roboto-Medium.woff2') format('woff2');
+      font-weight: 500;
+    }
+    @font-face {
+      font-family: Roboto;
+      src: url('../fonts/Roboto-Bold.woff2') format('woff2');
+      font-weight: 700;
+    }
+    @font-face {
+      font-family: 'Noto Sans KR';
+      src: url('../fonts/NotoSansKR.woff2') format('woff2');
+      font-weight: 500;
+    }
+    :root {
+      --green: #40ff5e;
+      --muted: rgba(64, 255, 94, 0.48);
+      --strong: rgba(64, 255, 94, 0.72);
+      --quiet: rgba(64, 255, 94, 0.24);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      margin: 0;
+      width: 480px;
+      height: 352px;
+      overflow: hidden;
+    }
+    body {
+      background: #000;
+      color: var(--green);
+      font:
+        500 14px/1.2 Roboto,
+        'Noto Sans KR',
+        sans-serif;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    #home {
+      position: absolute;
+      inset: 0;
+    }
+    .home-date,
+    .home-weather,
+    .home-time,
+    .home-status,
+    .home-footer {
+      position: absolute;
+    }
+    .home-date {
+      top: 20%;
+      left: 5%;
+    }
+    .home-time {
+      top: 20%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 48px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+    .home-weather {
+      top: 13%;
+      right: 5%;
+      width: 112px;
+      text-align: right;
+    }
+    .home-weather span {
+      display: block;
+      margin-top: 24px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    .home-status {
+      bottom: 17%;
+      width: 100%;
+      text-align: center;
+      font-size: 16px;
+    }
+    .home-icons {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .home-icons svg {
+      width: 27px;
+      height: 27px;
+      padding: 4px;
+    }
+    .home-footer {
+      inset: auto 5% 5%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .home-footer svg {
+      width: 16px;
+      height: 16px;
+    }
+    .home-device {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #app {
+      position: absolute;
+      inset: 8px 16px;
+    }
+    .app-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .app-title svg {
+      width: 32px;
+      height: 32px;
+    }
+    .app-ready .app-title {
+      font-size: 23px;
+    }
+    .app-ready .app-title span {
+      display: block;
+      color: var(--strong);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    #readyPrompt {
+      position: absolute;
+      top: 49%;
+      color: var(--strong);
+    }
+    .app-footer {
+      position: absolute;
+      bottom: 0;
+      inset-inline: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--quiet);
+    }
+    .app-ready .app-footer {
+      color: var(--strong);
+    }
+    .footer-action {
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      padding: 3px 8px;
+    }
+    #readout {
+      position: absolute;
+      inset: 26px 0 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .sight {
+      width: 200px;
+      height: 110px;
+      position: relative;
+      color: var(--muted);
+    }
+    #readout:is([data-phase='reading'], [data-phase='ask']) .sight {
+      color: var(--strong);
+    }
+    .corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border: 0 solid currentColor;
+    }
+    .tl {
+      left: 0;
+      top: 0;
+      border-width: 2px 0 0 2px;
+    }
+    .tr {
+      right: 0;
+      top: 0;
+      border-width: 2px 2px 0 0;
+    }
+    .bl {
+      left: 0;
+      bottom: 0;
+      border-width: 0 0 2px 2px;
+    }
+    .br {
+      right: 0;
+      bottom: 0;
+      border-width: 0 2px 2px 0;
+    }
+    .label {
+      min-width: 224px;
+      border: 1px solid var(--muted);
+      border-radius: 16px;
+      background: rgba(64, 255, 94, 0.06);
+      padding: 8px 12px;
+      text-align: center;
+    }
+    #alertLabel {
+      border-color: var(--strong);
+    }
+    .label-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 8px;
+    }
+    .label-value {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 26px;
+    }
+    .label-gauge,
+    .verdict,
+    .alert-actions {
+      color: var(--strong);
+      font-size: 14px;
+      line-height: 20px;
+    }
+    .label-meta {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 17px;
+    }
+    #alertTitle {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 20px;
+    }
+    .alert-actions {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      margin-top: 4px;
+    }
+    .ornament {
+      max-width: 380px;
+      border: 1px solid var(--quiet);
+      border-radius: 999px;
+      padding: 3px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--strong);
+      font-size: 11px;
+      line-height: 15px;
+    }
+    .ornament svg {
+      width: 12px;
+      height: 12px;
+      flex: none;
+    }
+    #caption {
+      min-width: 0;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #listening {
+      position: absolute;
+      inset: auto 0 48px;
+      display: flex;
+      justify-content: center;
+    }
+  </style>
+
+  <div id="home">
+    <div class="home-date">
+      <div id="year"></div>
+      <div id="date"></div>
+      <div id="weekday"></div>
+    </div>
+    <time class="home-time" id="largeTime"></time>
+    <div class="home-weather" lang="ko">날씨<span>날씨 데이터 없음</span></div>
+    <div class="home-status">
+      <span lang="ko">Rounds 준비</span>
+      <div class="home-icons" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        <svg viewBox="0 0 24 24"><path d="m3 11 9-7 9 7M6 10v10h12V10m-8 10v-6h4v6" /></svg>
+        <svg viewBox="0 0 24 24">
+          <rect x="4" y="4" width="6" height="6" rx="1" />
+          <rect x="14" y="4" width="6" height="6" rx="1" />
+          <rect x="4" y="14" width="6" height="6" rx="1" />
+          <rect x="14" y="14" width="6" height="6" rx="1" />
+        </svg>
+      </div>
+    </div>
+    <div class="home-footer">
+      <time id="smallTime"></time>
+      <span
+        class="home-device"
+        aria-label="Bluetooth and battery status are unavailable in the simulator"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10-5 4V3l5 4L7 17" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="6" width="18" height="12" rx="2" />
+          <path d="M22 10v4" />
+        </svg>
+        <span aria-hidden="true">?</span>
+      </span>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="app-title">
+      <svg id="readyIcon" viewBox="0 0 48 48" aria-hidden="true" hidden>
+        <path stroke-width="3" d="M8 34a17 17 0 1 1 32 0M24 30l9-11M12 20l3 2M24 13v3M36 20l-3 2" />
+        <circle cx="24" cy="30" r="3.5" fill="currentColor" stroke="none" />
+      </svg>
+      <div>Rounds<span id="readyState" hidden>Ready</span></div>
+    </div>
+    <div id="readyPrompt" hidden>What's on your mind?</div>
+    <div id="readout" hidden>
+      <div class="sight" aria-hidden="true">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i
+        ><i class="corner br"></i>
+      </div>
+      <div id="readingLabel" class="label label-meta" hidden></div>
+      <div id="alertLabel" class="label" hidden>
+        <div id="alertTitle"></div>
+        <div id="alertMeta" class="label-meta"></div>
+        <div class="alert-actions"><span>Flag</span><span>It's fine</span></div>
+      </div>
+      <div id="resultLabel" class="label" hidden>
+        <div class="label-row">
+          <span id="gauge" class="label-gauge"></span><span id="value" class="label-value"></span
+          ><span id="limit" class="label-meta"></span>
+        </div>
+        <div id="verdict" class="verdict"></div>
+      </div>
+      <div class="ornament">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="9" y="2" width="6" height="13" rx="3" />
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3" />
+        </svg>
+        <span id="voiceState">Listening</span><span id="caption" hidden></span>
+      </div>
+    </div>
+    <div id="listening" hidden>
+      <div class="ornament">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="9" y="2" width="6" height="13" rx="3" />
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3" /></svg
+        >Listening
+      </div>
+    </div>
+    <div class="app-footer">
+      <span id="footerAction" class="footer-action">End</span><span>Double-tap to exit</span>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const limits = { 'P-1': '4.0', 'P-2': '4.0', 'T-1': '80' };
+    const verdicts = {
+      normal: '✓ in range',
+      fixed: '✓ in range, logged with your note',
+      flagged: '! flagged, photo attached',
+    };
+    function updateClock() {
+      const now = new Date();
+      const time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      $('largeTime').textContent = $('smallTime').textContent = time;
+      $('year').textContent = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      $('date').textContent = month + '-' + day;
+      $('weekday').textContent = now.toLocaleDateString('ko-KR', { weekday: 'short' });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    let reading = null;
+    let lastCaption = '';
+    function showApp(mode) {
+      const ready = mode === 'ready';
+      $('home').hidden = mode !== 'home';
+      $('app').hidden = mode === 'home';
+      $('app').classList.toggle('app-ready', ready);
+      for (const id of ['readyIcon', 'readyState', 'readyPrompt'])
+        $(id).toggleAttribute('hidden', !ready);
+      $('footerAction').textContent = ready ? "Let's talk" : 'End';
+      $('listening').hidden = mode !== 'live';
+      $('readout').hidden = mode !== 'reading';
+    }
+    function showReading(next, voice = 'Listening') {
+      reading = next;
+      const { phase, gauge, value, limit } = reading;
+      showApp('reading');
+      $('readout').dataset.phase = phase;
+      $('readingLabel').hidden = phase !== 'reading';
+      $('alertLabel').hidden = phase !== 'ask';
+      $('resultLabel').hidden = phase === 'reading' || phase === 'ask';
+      $('readingLabel').textContent = gauge ? 'Reading ' + gauge + '…' : 'Reading…';
+      $('alertTitle').textContent = '! ' + gauge + ' over limit';
+      $('alertMeta').textContent = value + (limit ? ', limit ' + limit : '');
+      $('gauge').textContent = gauge;
+      $('value').textContent = value ?? '';
+      $('limit').textContent = limit ? 'limit ' + limit : '';
+      $('verdict').textContent = verdicts[phase] ?? '';
+      $('voiceState').textContent = voice;
+      $('caption').textContent = lastCaption;
+      $('caption').hidden = !lastCaption;
+    }
+
+    // Only confirmed scripted readings add report rows.
+    window.SIM_FLAGS = {
+      p1: {
+        label: 'P-1 in range',
+        photo: 'p1',
+        demo: 'p1',
+        lens: { gauge: 'P-1', value: '3.1 bar', limit: '4.0', phase: 'normal' },
+        voice: 'Speaking',
+        caption: 'P-1 reads 3.1 bar. Limit is 4.0. Within range. Logged.',
+      },
+      p2: {
+        label: 'P-2 over, AI asks',
+        photo: 'p2',
+        lens: { gauge: 'P-2', value: '4.6 bar', limit: '4.0', phase: 'ask' },
+        caption: "P-2 reads 4.6 bar. Limit is 4.0. That's over. Should I flag it?",
+      },
+      p2fix: {
+        label: 'Interrupt, new limit',
+        world: 'p2',
+        demo: 'p2',
+        lens: { gauge: 'P-2', value: '4.6 bar', limit: '5', phase: 'fixed' },
+        caption:
+          'Got it, backup line, limit 5 bar. 4.6 is within range. Logged as normal with your note.',
+      },
+      t1ask: {
+        label: 'T-1 over',
+        photo: 't1',
+        lens: { gauge: 'T-1', value: '92 °C', limit: '80', phase: 'ask' },
+        caption: 'T-1 reads 92 degrees. Limit is 80. Flag it?',
+      },
+      t1flag: {
+        label: 'Flag confirmed',
+        world: 't1',
+        demo: 't1',
+        lens: { gauge: 'T-1', value: '92 °C', limit: '80', phase: 'flagged' },
+        caption: 'Flagged. Photo attached.',
+      },
+      reset: { label: 'Reset report', demo: 'reset', lens: null, caption: '' },
+    };
+    window.onSim = (event) => {
+      if (event.type === 'state') {
+        reading = null;
+        lastCaption = '';
+        showApp({ live: 'live', starting: 'ready', ready: 'ready' }[event.text] ?? 'home');
+      } else if (event.type === 'flag') {
+        const flag = window.SIM_FLAGS[event.name];
+        if (!flag) return;
+        lastCaption = flag.caption;
+        if (flag.lens) showReading(flag.lens, flag.voice);
+        else {
+          reading = null;
+          showApp('home');
+        }
+      } else if (event.type === 'photo') {
+        if (event.failed) {
+          reading = null;
+          showApp('live');
+        } else showReading({ gauge: event.gauge ?? '', phase: 'reading' });
+      } else if (event.type === 'caption') {
+        lastCaption = event.text;
+        const value = /\b([PT]-\d)\s+reads\s+([\d.]+)\s*(bar|degrees|°C)?/i.exec(lastCaption);
+        const limit = /\blimit(?:\s+is)?\s+([\d.]*\d)/i.exec(lastCaption)?.[1];
+        if (value) {
+          const gauge = value[1].toUpperCase();
+          const phase =
+            /over|flag/i.test(lastCaption) && !/within range/i.test(lastCaption) ? 'ask' : 'normal';
+          showReading(
+            {
+              gauge,
+              value: value[2] + (gauge.startsWith('P') ? ' bar' : ' °C'),
+              limit: limit ?? limits[gauge],
+              phase,
+            },
+            'Speaking',
+          );
+        } else if (reading?.value) {
+          const phase = /^flagged/i.test(lastCaption)
+            ? 'flagged'
+            : limit && /within range/i.test(lastCaption)
+              ? 'fixed'
+              : reading.phase;
+          showReading({ ...reading, limit: limit ?? reading.limit, phase }, 'Speaking');
+        }
+      }
+    };
+  </script>
+</html>
