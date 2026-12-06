@@ -1,3 +1,4 @@
+import { judge } from './judge.js';
 import { getCallCopy } from './copy.js';
 
 /** Playback, cloud thinking and confirmed interruption remain separate signals. */
@@ -402,7 +403,9 @@ export function readingFromCaption(text, previous = null) {
   const m = /\b([PT])\s*-?\s*(\d)\s+reads\s+(\d+(?:\.\d+)?)\s*(bar|degrees|°C|°)?/i.exec(text);
   if (m) {
     const unit = /bar/i.test(m[4] ?? '') ? 'bar' : '°C';
-    const within = /within range|\bfine\b/i.test(text);
+    // The code decides the verdict when the limit is known; the model's words are only a fallback.
+    const verdict = judge(m[3], { max: limitOf(text) });
+    const within = verdict ? verdict === 'in' : /within range|\bfine\b/i.test(text);
     return {
       gauge: `${m[1].toUpperCase()}-${m[2]}`,
       value: `${m[3]} ${unit}`,

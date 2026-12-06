@@ -39,7 +39,28 @@ export async function captureInkPhoto(wx, signal) {
   const bytes = ArrayBuffer.isView(data)
     ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
     : new Uint8Array(data);
-  return validatePhoto(bytes);
+  if (!bytes.length) throw new Error('Camera returned an empty photo.');
+  return validatePhoto(await shrinkPhoto(bytes));
+}
+
+// 640 px on the long edge is enough to read a gauge and cuts the upload about tenfold.
+// Any failure keeps the original photo, so shrinking can never block a reading.
+async function shrinkPhoto(photo, longEdge = 640) {
+  try {
+    const bitmap = await createImageBitmap(new Blob([photo]));
+    const scale = longEdge / Math.max(bitmap.width, bitmap.height);
+    if (scale >= 1) {
+      bitmap.close();
+      return photo;
+    }
+    const canvas = new Canvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+    return new Uint8Array(await blob.arrayBuffer());
+  } catch {
+    return photo;
+  }
 }
 
 export async function capturePhoto(signal) {
