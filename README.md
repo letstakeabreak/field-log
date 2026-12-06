@@ -45,3 +45,9 @@ You need Node.js 22+, Google Chrome on the backend computer, and an Agora Global
 The glasses template uses Rokid's native camera context. To run the earlier Web ImageCapture flow, select `cameraCapture: 'image-capture'` in the local glasses configuration and rebuild. To compare that flow before and during audio, also set `photoFirstTrial: true` before rebuilding.
 
 Run `npm run check` to validate the source. The glasses app is based on [Lily’s Rokid integration](https://github.com/qiuyanli1990/rokid-agora) and uses the [Rokid AIUI skill](https://github.com/yodaos-project/AIUI/tree/main/skills/aiui-dev).
+
+## Known limitations
+
+- The demo video combines a laptop screen recording (the lens UI in the browser simulator, captions, and the `/report` page) with phone footage of the wearer and the gauges. It was not recorded through the companion phone app, because no Android phone was available for pairing and AR recording.
+- Gauge readings are checked against a small labelled photo set (`scripts/eval*`). They are not validated on industrial gauges in a real plant.
+- The lens font is Galmuri (SIL Open Font License 1.1, https://github.com/quiple/galmuri).
