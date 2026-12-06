@@ -49,7 +49,10 @@ test('photo requires the matching context receipt from the expected agent', asyn
   assert.equal(await first, 'received');
   const second = f.sender.publish('def');
   await Promise.resolve();
-  const next = JSON.parse(f.calls[1][1]).uuid;
+  // A received photo is followed by one text turn so the agent replies to it.
+  assert.deepEqual(f.calls[1][2], { channelType: 'USER', customType: 'user.transcription' });
+  assert.match(JSON.parse(f.calls[1][1]).message, /Read the gauge/);
+  const next = JSON.parse(f.calls[2][1]).uuid;
   assert.notEqual(next, body.uuid);
   f.receipt(body.uuid);
   assert.equal(await f.sender.publish('busy'), 'busy');

@@ -154,6 +154,20 @@ export function createPhotoSender(client, account, timeout = 12000) {
           if (active?.uuid !== uuid) return;
           clearTimeout(timer);
           active = undefined;
+          // An image in the context is not a user turn, so the LLM stays silent. Ask for one reply per photo.
+          if (result === 'received')
+            void Promise.resolve()
+              .then(() =>
+                client.publish(
+                  account.agentUserId,
+                  JSON.stringify({
+                    message: 'Read the gauge in the latest photo. If none is visible, stay silent.',
+                    priority: 'APPEND',
+                  }),
+                  { channelType: 'USER', customType: 'user.transcription' },
+                ),
+              )
+              .catch(() => {});
           resolve(result);
         };
         const timer = setTimeout(() => finish('timeout'), timeout);

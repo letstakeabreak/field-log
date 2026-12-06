@@ -94,10 +94,12 @@
             this.activateOrb();
           }
         }
+        // The next photo waits until the previous one is acked or rejected, then 3 s more.
+        if (this.data.photoBusy || this.photoController) this.nextAutoPhotoAt = Math.max(this.nextAutoPhotoAt || 0, now + 3000);
         // Proactive reading: every 8 s take a frame by itself. Pause while the agent talks or waits for yes or no.
         if (this.data.canControl && this.data.photoReady && !this.data.photoBusy && !this.photoController &&
           this.data.phase === 'listening' && this.data.reading?.state !== 'ask' && now >= (this.nextAutoPhotoAt || 0)) {
-          this.nextAutoPhotoAt = now + 8000;
+          this.nextAutoPhotoAt = now + 3000;
           void this.takePhoto();
         }
       }, 100);
