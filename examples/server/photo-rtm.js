@@ -169,7 +169,12 @@ export function createPhotoSender(client, account, timeout = 12000) {
           // During the silence still ask on every 2nd photo, so aiming at a gauge reads within one cycle.
           globalThis.silentPhotos = silent ? (globalThis.silentPhotos ?? 0) + 1 : 0;
           const nagged = silent && globalThis.silentPhotos % 2 !== 0;
-          if (result === 'received' && !nagged)
+          // 8 s of quiet after any spoken reading, so the same gauge is not read twice.
+          const justRead =
+            lastTurn?.role !== 'user' &&
+            /\breads\s+\d/i.test(lastTurn?.text ?? '') &&
+            Date.now() - (lastTurn?.at ?? 0) < 8000;
+          if (result === 'received' && !nagged && !justRead)
             void Promise.resolve()
               .then(() =>
                 client.publish(

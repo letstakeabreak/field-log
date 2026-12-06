@@ -5,7 +5,8 @@ import { logReading } from './report.js';
 
 // One mechanism for the report: rows come from the agent's spoken sentences, never from a tool call.
 // Each finished assistant turn is logged once; narrated tool text is never logged.
-const said = /\b([PT])\s*-?\s*(\d)\s+reads\s+(\d+(?:\.\d+)?)\s*(bar|°C|degrees)?/i;
+const said = /\b([PT])\s*-?\s*(\d)\s+reads\s+(\d+(?:\.\d+)?)\s*(bar|psi|°C|degrees)?/i;
+const unitOf = (u = '') => (/bar/i.test(u) ? 'bar' : /psi/i.test(u) ? 'psi' : '°C');
 export function reportFromTurn(text, previous) {
   if (/calling \w+|\{\s*"/i.test(text)) return null;
   const m = said.exec(text);
@@ -13,7 +14,7 @@ export function reportFromTurn(text, previous) {
     return {
       gauge: `${m[1].toUpperCase()}-${m[2]}`,
       value: m[3],
-      unit: /bar/i.test(m[4] ?? '') ? 'bar' : '°C',
+      unit: unitOf(m[4]),
       status: 'normal',
       note: '-',
     };
@@ -66,7 +67,7 @@ export function createLiveCaptions(browser, connection, reportStatus, onPhotoLum
         lastSaid = {
           gauge: `${m[1].toUpperCase()}-${m[2]}`,
           value: m[3],
-          unit: /bar/i.test(m[4] ?? '') ? 'bar' : '°C',
+          unit: unitOf(m[4]),
         };
       const row = reportFromTurn(text, lastSaid);
       if (row) logReading(row);

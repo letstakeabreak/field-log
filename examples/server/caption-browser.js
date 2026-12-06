@@ -181,9 +181,10 @@ export function createCaptionBrowser({ executablePath } = {}) {
             connection: { ...account, token: () => globalThis.readCaptionToken() },
             onUpdate: (messages) => {
               const last = messages[messages.length - 1];
-              globalThis.lastTurn = last
-                ? { role: last.role ?? last.speaker, text: String(last.text ?? '') }
-                : null;
+              const text = String(last?.text ?? '');
+              if (!last) globalThis.lastTurn = null;
+              else if (text !== globalThis.lastTurn?.text)
+                globalThis.lastTurn = { role: last.role ?? last.speaker, text, at: Date.now() };
               void globalThis.updateCaptions(messages).catch(() => {});
             },
             onState: ({ status }) => void globalThis.updateCaptionState(status).catch(() => {}),

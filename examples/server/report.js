@@ -18,6 +18,15 @@ export function rememberPhoto(dataURL) {
 }
 
 export function logReading(args, photo = lastPhoto) {
+  // The same gauge with the same verdict within 8 s is one reading, not two rows.
+  const prev = rows.at(-1);
+  if (
+    prev &&
+    prev.gauge === args.gauge &&
+    prev.status === args.status &&
+    Date.now() - Date.parse(prev.time) < 8000
+  )
+    return { logged: false, row: rows.length };
   const row = { time: new Date().toISOString(), ...args, photo };
   rows.push(row);
   return { logged: true, row: rows.length };
