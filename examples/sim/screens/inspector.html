@@ -198,27 +198,61 @@
       left: 0;
       top: 0;
       border-width: 2px 0 0 2px;
+      --snap-x: -8px;
+      --snap-y: -8px;
     }
     .tr {
       right: 0;
       top: 0;
       border-width: 2px 2px 0 0;
+      --snap-x: 8px;
+      --snap-y: -8px;
     }
     .bl {
       left: 0;
       bottom: 0;
       border-width: 0 0 2px 2px;
+      --snap-x: -8px;
+      --snap-y: 8px;
     }
     .br {
       right: 0;
       bottom: 0;
       border-width: 0 2px 2px 0;
+      --snap-x: 8px;
+      --snap-y: 8px;
+    }
+    #scanLine,
+    #ripple,
+    .scan-track {
+      position: absolute;
+      pointer-events: none;
+    }
+    .scan-track {
+      inset: 0;
+      overflow: hidden;
+    }
+    #scanLine,
+    #ripple {
+      opacity: 0;
+    }
+    #scanLine {
+      inset: 0 0 auto;
+      height: 12px;
+      background: linear-gradient(transparent, var(--green));
+    }
+    #ripple {
+      inset: 0;
+      width: 110px;
+      height: 110px;
+      margin: auto;
+      border: 1px solid var(--green);
+      border-radius: 50%;
     }
     .label {
       min-width: 224px;
       border: 1px solid var(--muted);
       border-radius: 16px;
-      background: rgba(64, 255, 94, 0.06);
       padding: 8px 12px;
       text-align: center;
     }
@@ -235,6 +269,50 @@
       font-size: 22px;
       font-weight: 700;
       line-height: 26px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    #value[data-width] {
+      display: inline-grid;
+    }
+    #value[data-width]::before {
+      content: attr(data-width);
+      visibility: hidden;
+    }
+    #valueText,
+    #value[data-width]::before {
+      grid-area: 1 / 1;
+    }
+    #limitNumber {
+      position: relative;
+      display: inline-grid;
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+    }
+    #oldLimit,
+    #newLimit {
+      grid-area: 1 / 1;
+    }
+    #oldLimit {
+      position: relative;
+    }
+    #limitStrike {
+      position: absolute;
+      inset: 50% 0 auto;
+      height: 1px;
+      background: var(--green);
+      transform: scaleX(0);
+      transform-origin: left;
+    }
+    #checkIcon {
+      width: 14px;
+      height: 14px;
+      vertical-align: -2px;
+      margin-inline-end: 2px;
+    }
+    #checkStroke {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 0;
     }
     .label-gauge,
     .verdict,
@@ -275,6 +353,27 @@
       width: 12px;
       height: 12px;
       flex: none;
+    }
+    .voice-bars {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      height: 12px;
+      flex: none;
+      visibility: hidden;
+    }
+    .voice-bars[data-speaking] {
+      visibility: visible;
+    }
+    .voice-bars i {
+      width: 1px;
+      height: 2px;
+      background: var(--green);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .voice-bars {
+        display: none;
+      }
     }
     #caption {
       min-width: 0;
@@ -339,6 +438,8 @@
     <div id="readyPrompt" hidden>What's on your mind?</div>
     <div id="readout" hidden>
       <div class="sight" aria-hidden="true">
+        <div class="scan-track"><div id="scanLine"></div></div>
+        <div id="ripple"></div>
         <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i
         ><i class="corner br"></i>
       </div>
@@ -350,16 +451,29 @@
       </div>
       <div id="resultLabel" class="label" hidden>
         <div class="label-row">
-          <span id="gauge" class="label-gauge"></span><span id="value" class="label-value"></span
-          ><span id="limit" class="label-meta"></span>
+          <span id="gauge" class="label-gauge"></span>
+          <span id="value" class="label-value"><span id="valueText"></span></span>
+          <span id="limit" class="label-meta"
+            ><span id="limitPrefix"></span
+            ><span id="limitNumber"
+              ><span id="newLimit"></span
+              ><span id="oldLimit" aria-hidden="true" hidden
+                ><span id="oldLimitValue"></span><i id="limitStrike"></i></span></span
+          ></span>
         </div>
-        <div id="verdict" class="verdict"></div>
+        <div id="verdict" class="verdict">
+          <svg id="checkIcon" viewBox="0 0 16 16" aria-hidden="true" hidden>
+            <path id="checkStroke" pathLength="1" d="M3 8.5 6.5 12 13 4.5" />
+          </svg>
+          <span id="verdictText"></span>
+        </div>
       </div>
       <div class="ornament">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <rect x="9" y="2" width="6" height="13" rx="3" />
           <path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3" />
         </svg>
+        <span class="voice-bars" id="voiceBars" aria-hidden="true"><i></i><i></i><i></i></span>
         <span id="voiceState">Listening</span><span id="caption" hidden></span>
       </div>
     </div>
@@ -367,8 +481,10 @@
       <div class="ornament">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <rect x="9" y="2" width="6" height="13" rx="3" />
-          <path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3" /></svg
-        >Listening
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3" />
+        </svg>
+        <span class="voice-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span id="liveVoiceState">Listening</span>
       </div>
     </div>
     <div class="app-footer">
@@ -380,8 +496,8 @@
     const $ = (id) => document.getElementById(id);
     const limits = { 'P-1': '4.0', 'P-2': '4.0', 'T-1': '80' };
     const verdicts = {
-      normal: '✓ in range',
-      fixed: '✓ in range, logged with your note',
+      normal: 'in range',
+      fixed: 'in range, logged with your note',
       flagged: '! flagged, photo attached',
     };
     function updateClock() {
@@ -399,6 +515,14 @@
 
     let reading = null;
     let lastCaption = '';
+    let voiceState = 'Listening';
+    let audioSpeaking;
+    let motion = null;
+    let queuedReading = null;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const repaint = () => parent.simLensPaint?.();
+    const readingFields = ['phase', 'gauge', 'value', 'limit', 'logged'];
+
     function showApp(mode) {
       const ready = mode === 'ready';
       $('home').hidden = mode !== 'home';
@@ -410,9 +534,26 @@
       $('listening').hidden = mode !== 'live';
       $('readout').hidden = mode !== 'reading';
     }
-    function showReading(next, voice = 'Listening') {
-      reading = next;
-      const { phase, gauge, value, limit } = reading;
+    function updateCaption(voice) {
+      voiceState = voice;
+      $('voiceState').textContent =
+        audioSpeaking === undefined ? voice : audioSpeaking ? 'Speaking' : 'Listening';
+      $('caption').textContent = lastCaption;
+      $('caption').hidden = !lastCaption;
+    }
+
+    function showVerdict(phase) {
+      $('checkIcon').toggleAttribute('hidden', phase !== 'normal' && phase !== 'fixed');
+      $('verdictText').textContent = verdicts[phase] ?? '';
+      $('verdict').style.visibility = '';
+    }
+
+    function hideOldLimit() {
+      $('oldLimit').hidden = true;
+      $('oldLimitValue').textContent = '';
+    }
+
+    function paintReading({ phase, gauge, value, limit }, voice) {
       showApp('reading');
       $('readout').dataset.phase = phase;
       $('readingLabel').hidden = phase !== 'reading';
@@ -422,12 +563,289 @@
       $('alertTitle').textContent = '! ' + gauge + ' over limit';
       $('alertMeta').textContent = value + (limit ? ', limit ' + limit : '');
       $('gauge').textContent = gauge;
-      $('value').textContent = value ?? '';
-      $('limit').textContent = limit ? 'limit ' + limit : '';
-      $('verdict').textContent = verdicts[phase] ?? '';
-      $('voiceState').textContent = voice;
-      $('caption').textContent = lastCaption;
-      $('caption').hidden = !lastCaption;
+      $('value').removeAttribute('data-width');
+      $('valueText').textContent = value ?? '';
+      $('limitPrefix').textContent = limit ? 'limit ' : '';
+      $('newLimit').textContent = limit ?? '';
+      hideOldLimit();
+      showVerdict(phase);
+      updateCaption(voice);
+    }
+
+    function stopMotion() {
+      motion?.abort();
+      motion = null;
+      queuedReading = null;
+    }
+
+    // Await each effect before starting the next. Reset and scene jumps cancel the active group.
+    async function play(signal, targets, duration, easing = 'linear') {
+      if (signal.aborted) return;
+      const animations = targets.map(([element, keyframes]) =>
+        element.animate(keyframes, { duration, easing, fill: 'backwards' }),
+      );
+      let frame;
+      const paintFrame = () => {
+        repaint();
+        frame = requestAnimationFrame(paintFrame);
+      };
+      frame = requestAnimationFrame(paintFrame);
+      const cancel = () => {
+        cancelAnimationFrame(frame);
+        for (const animation of animations) animation.cancel();
+      };
+      signal.addEventListener('abort', cancel, { once: true });
+      await Promise.allSettled(animations.map((animation) => animation.finished));
+      cancelAnimationFrame(frame);
+      signal.removeEventListener('abort', cancel);
+      repaint();
+    }
+
+    function rollValue(value, signal) {
+      const match = /^(-?\d+(?:\.(\d+))?)(.*)$/.exec(value);
+      if (!match || signal.aborted) return;
+      const [, target, digits, unit] = match;
+      const decimals = Math.max(1, digits?.length ?? 0);
+      const precision = 10 ** decimals;
+      const duration = 500;
+      const easeOut = 120;
+      const cruise = duration - easeOut;
+      const distance = cruise + easeOut / 2;
+      const label = $('valueText');
+      $('value').dataset.width = Number(target).toFixed(decimals) + unit;
+      label.textContent = (0).toFixed(decimals) + unit;
+      return new Promise((resolve) => {
+        let frame;
+        const start = performance.now();
+        const finish = () => {
+          cancelAnimationFrame(frame);
+          signal.removeEventListener('abort', finish);
+          label.textContent = value;
+          $('value').removeAttribute('data-width');
+          repaint();
+          resolve();
+        };
+        const tick = (now) => {
+          const elapsed = Math.max(0, now - start);
+          if (elapsed >= duration) return finish();
+          // Keep the speed constant for 380 ms, then reduce it to zero over the last 120 ms.
+          const progress =
+            elapsed <= cruise
+              ? elapsed / distance
+              : 1 - (duration - elapsed) ** 2 / (2 * easeOut * distance);
+          const shown = Math.trunc(Number(target) * progress * precision) / precision;
+          label.textContent = shown.toFixed(decimals) + unit;
+          repaint();
+          frame = requestAnimationFrame(tick);
+        };
+        signal.addEventListener('abort', finish, { once: true });
+        frame = requestAnimationFrame(tick);
+      });
+    }
+
+    async function animateReading(next, previous, signal) {
+      const { phase, gauge, value, limit, logged } = next;
+      if (phase === 'reading') {
+        await play(
+          signal,
+          Array.from(document.querySelectorAll('.corner'), (corner) => [
+            corner,
+            [{ transform: 'translate(var(--snap-x), var(--snap-y))' }, { transform: 'none' }],
+          ]),
+          160,
+          'ease-out',
+        );
+        await play(
+          signal,
+          [
+            [
+              $('scanLine'),
+              [
+                { transform: 'translateY(-12px)', opacity: 0.72 },
+                { transform: 'translateY(76px)', opacity: 0.72, offset: 0.8 },
+                { transform: 'translateY(98px)', opacity: 0 },
+              ],
+            ],
+          ],
+          600,
+        );
+        return;
+      }
+
+      const sameGauge = gauge === previous?.gauge;
+      const newValue = value && (!sameGauge || value !== previous?.value);
+      const newPhase = !sameGauge || phase !== previous?.phase;
+      const drawCheck = (phase === 'normal' || phase === 'fixed') && (newPhase || newValue);
+      if (drawCheck) $('checkIcon').setAttribute('hidden', '');
+      if (newValue) {
+        // Show the value before its verdict, including readings that lead to a warning.
+        $('resultLabel').hidden = false;
+        $('alertLabel').hidden = true;
+        $('verdict').style.visibility = 'hidden';
+        await rollValue(value, signal);
+        if (signal.aborted) return;
+        $('verdict').style.visibility = '';
+      }
+
+      if (phase === 'ask' && (newPhase || newValue)) {
+        $('resultLabel').hidden = true;
+        $('alertLabel').hidden = false;
+        await play(
+          signal,
+          [
+            [
+              $('alertLabel'),
+              [
+                { transform: 'scale(.96)', borderColor: 'var(--strong)' },
+                { transform: 'scale(1)', borderColor: 'var(--green)', offset: 0.25 },
+                { borderColor: 'var(--strong)', offset: 0.45 },
+                { borderColor: 'var(--green)', offset: 0.65 },
+                { borderColor: 'var(--strong)', offset: 0.85 },
+                { borderColor: 'var(--strong)' },
+              ],
+            ],
+          ],
+          400,
+        );
+      }
+
+      const oldLimit = (sameGauge && previous?.limit) || limits[gauge];
+      if (phase === 'fixed' && oldLimit && Number(oldLimit) !== Number(limit) && !signal.aborted) {
+        $('oldLimitValue').textContent = oldLimit;
+        $('oldLimit').hidden = false;
+        await play(
+          signal,
+          [
+            [
+              $('limitStrike'),
+              [
+                { transform: 'scaleX(0)' },
+                { transform: 'scaleX(1)', offset: 0.35 },
+                { transform: 'scaleX(1)' },
+              ],
+            ],
+            [$('oldLimit'), [{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }]],
+            [
+              $('newLimit'),
+              [
+                { transform: 'translateX(12px)', opacity: 0 },
+                { transform: 'translateX(12px)', opacity: 0, offset: 0.35 },
+                { transform: 'none', opacity: 1 },
+              ],
+            ],
+          ],
+          350,
+        );
+        if (signal.aborted) return;
+        hideOldLimit();
+        repaint();
+      }
+
+      if (drawCheck && !signal.aborted) {
+        $('checkIcon').removeAttribute('hidden');
+        await play(
+          signal,
+          [
+            [$('checkStroke'), [{ strokeDashoffset: '1' }, { strokeDashoffset: '0' }]],
+            [
+              $('resultLabel'),
+              [
+                { borderColor: 'var(--muted)' },
+                { borderColor: 'var(--strong)' },
+                { borderColor: 'var(--muted)' },
+              ],
+            ],
+          ],
+          300,
+        );
+      }
+      if (
+        ((phase === 'flagged' || phase === 'fixed') && newPhase) ||
+        (logged && (!sameGauge || !previous?.logged))
+      ) {
+        await play(
+          signal,
+          [
+            [
+              $('ripple'),
+              [
+                { transform: 'scale(.04)', opacity: 0.72 },
+                { transform: 'scale(1)', opacity: 0 },
+              ],
+            ],
+          ],
+          450,
+          'ease-out',
+        );
+      }
+    }
+
+    function showReading(next, voice = 'Listening', keepSequence = true) {
+      const previous = reading;
+      if (previous && readingFields.every((field) => previous[field] === next[field])) {
+        updateCaption(voice);
+        return;
+      }
+      if (keepSequence && motion && next.phase !== 'reading') {
+        const scan =
+          previous.phase === 'reading' && (!previous.gauge || previous.gauge === next.gauge);
+        const followUp =
+          previous.gauge === next.gauge &&
+          previous.value === next.value &&
+          (next.phase === 'fixed' || next.phase === 'flagged' || (next.logged && !previous.logged));
+        if (scan || followUp) {
+          queuedReading = { next, voice };
+          return;
+        }
+      }
+      stopMotion();
+      reading = next;
+      paintReading(next, voice);
+      if (reducedMotion.matches) return;
+      const controller = new AbortController();
+      motion = controller;
+      void animateReading(next, previous, controller.signal).then(() => {
+        if (motion !== controller) return;
+        motion = null;
+        const queued = queuedReading;
+        queuedReading = null;
+        if (queued) showReading(queued.next, queued.voice);
+        repaint();
+      });
+    }
+
+    function showAudio(level) {
+      audioSpeaking = Number.isFinite(level) ? level > -50 : undefined;
+      const speaking = !reducedMotion.matches && audioSpeaking === true;
+      const strength = Math.min(1, (level + 50) / 50);
+      for (const bars of document.querySelectorAll('.voice-bars')) {
+        bars.toggleAttribute('data-speaking', speaking);
+        if (!speaking) continue;
+        [0.6, 1, 0.75].forEach((ratio, index) => {
+          bars.children[index].style.height = 2 + 10 * ratio * strength + 'px';
+        });
+      }
+      const voice = speaking ? 'Speaking' : 'Listening';
+      $('liveVoiceState').textContent = voice;
+      $('voiceState').textContent = audioSpeaking === undefined ? voiceState : voice;
+      repaint();
+    }
+
+    reducedMotion.addEventListener('change', () => {
+      if (!reducedMotion.matches) return;
+      const queued = queuedReading;
+      stopMotion();
+      if (queued) showReading(queued.next, queued.voice);
+      else if (reading) paintReading(reading, voiceState);
+      showAudio(null);
+      repaint();
+    });
+
+    function leaveReading(mode) {
+      stopMotion();
+      reading = null;
+      showAudio(null);
+      showApp(mode);
     }
 
     // Only confirmed scripted readings add report rows.
@@ -436,7 +854,7 @@
         label: 'P-1 in range',
         photo: 'p1',
         demo: 'p1',
-        lens: { gauge: 'P-1', value: '3.1 bar', limit: '4.0', phase: 'normal' },
+        lens: { gauge: 'P-1', value: '3.1 bar', limit: '4.0', phase: 'normal', logged: true },
         voice: 'Speaking',
         caption: 'P-1 reads 3.1 bar. Limit is 4.0. Within range. Logged.',
       },
@@ -471,27 +889,33 @@
     };
     window.onSim = (event) => {
       if (event.type === 'state') {
-        reading = null;
         lastCaption = '';
-        showApp({ live: 'live', starting: 'ready', ready: 'ready' }[event.text] ?? 'home');
+        leaveReading({ live: 'live', starting: 'ready', ready: 'ready' }[event.text] ?? 'home');
       } else if (event.type === 'flag') {
         const flag = window.SIM_FLAGS[event.name];
         if (!flag) return;
-        lastCaption = flag.caption;
-        if (flag.lens) showReading(flag.lens, flag.voice);
-        else {
-          reading = null;
-          showApp('home');
+        const scan = event.name === 'p2' && !reducedMotion.matches;
+        if (scan) {
+          lastCaption = '';
+          showReading({ gauge: flag.lens.gauge, phase: 'reading' });
         }
+        lastCaption = flag.caption;
+        if (flag.lens) showReading(flag.lens, flag.voice, scan);
+        else leaveReading('home');
+      } else if (event.type === 'audio') {
+        if (!reducedMotion.matches) showAudio(event.level);
       } else if (event.type === 'photo') {
-        if (event.failed) {
+        if (event.failed) leaveReading('live');
+        else {
+          stopMotion();
           reading = null;
-          showApp('live');
-        } else showReading({ gauge: event.gauge ?? '', phase: 'reading' });
+          showReading({ gauge: event.gauge ?? '', phase: 'reading' });
+        }
       } else if (event.type === 'caption') {
         lastCaption = event.text;
-        const value = /\b([PT]-\d)\s+reads\s+([\d.]+)\s*(bar|degrees|°C)?/i.exec(lastCaption);
-        const limit = /\blimit(?:\s+is)?\s+([\d.]*\d)/i.exec(lastCaption)?.[1];
+        const value = /\b([PT]-\d)\s+reads\s+(-?\d+(?:\.\d+)?)/i.exec(lastCaption);
+        const limit = /\blimit(?:\s+is)?\s+(-?\d+(?:\.\d+)?)/i.exec(lastCaption)?.[1];
+        const latest = queuedReading?.next ?? reading;
         if (value) {
           const gauge = value[1].toUpperCase();
           const phase =
@@ -502,16 +926,18 @@
               value: value[2] + (gauge.startsWith('P') ? ' bar' : ' °C'),
               limit: limit ?? limits[gauge],
               phase,
+              logged: phase === 'normal' && /\blogged\b/i.test(lastCaption),
             },
             'Speaking',
           );
-        } else if (reading?.value) {
+        } else if (latest?.value) {
           const phase = /^flagged/i.test(lastCaption)
             ? 'flagged'
             : limit && /within range/i.test(lastCaption)
               ? 'fixed'
-              : reading.phase;
-          showReading({ ...reading, limit: limit ?? reading.limit, phase }, 'Speaking');
+              : latest.phase;
+          const logged = latest.logged || (phase === 'normal' && /^logged\b/i.test(lastCaption));
+          showReading({ ...latest, limit: limit ?? latest.limit, phase, logged }, 'Speaking');
         }
       }
     };

@@ -21,3 +21,5 @@
 - 13:06 [codex] C8 4단계 1분 원본 / Playwright로 p1, p2, p2fix, t1flag와 /report 녹화, ffprobe 1280×720, 25 fps, 1,500프레임, 60.000초, 디코딩 오류 0건, 0.5초 간격 120장 검수 / deck/video/raw_sim.mp4 및 timecodes.md, 데모 모드 무음 화면입니다.
 
 - 13:08 [codex] C8 완료 인계 / 비공개 my-agent에 시뮬레이터, 보고서, 평가, 영상 커밋 푸시, 이슈 #2와 #3 닫힘, 완료 이슈 #7 등록 / Claude의 운영 보고서 반영은 #5, 실제 판독은 #6입니다.
+
+- 13:22 [codex] C9 시뮬레이터 렌즈 모션 구현 / Chrome 900, 1280, 1440px 캡처, 1280×720 녹화 9.333초, reduced motion 63프레임에서 모션 0건, npm test 138개 통과 / docs/C9_result.md에 순서와 테스트용 음량 조건을 기록했습니다.

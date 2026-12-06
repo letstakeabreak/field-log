@@ -707,6 +707,7 @@
 
     const $ = (id) => document.getElementById(id);
     const lens = $('lens');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const send = (event) => {
       lens.contentWindow?.onSim?.(event);
       requestAnimationFrame(() => window.simLensPaint?.());
@@ -768,7 +769,10 @@
       ).texture;
       const c = new OrbitControls(cam, r.domElement);
       c.enablePan = false;
-      c.enableDamping = true;
+      c.enableDamping = !reducedMotion.matches;
+      reducedMotion.addEventListener('change', () => {
+        c.enableDamping = !reducedMotion.matches;
+      });
       c.minDistance = 0.18;
       c.maxDistance = 0.7;
       let hud,
@@ -780,23 +784,73 @@
       tex.flipY = false;
       tex.colorSpace = THREE.SRGBColorSpace;
       window.simLensPaint = () => {
+        if ($('view').dataset.mode !== 'product') return;
         const doc = lens.contentDocument,
           win = lens.contentWindow;
-        if (!doc?.body || $('view').dataset.mode !== 'product') return;
+        if (!doc?.body) return;
         g2.globalAlpha = 1;
         g2.fillStyle = '#000';
         g2.fillRect(0, 0, 480, 352);
-        const alpha = (e) => {
-          let a = 1;
-          for (; e && e.nodeType === 1; e = e.parentElement)
-            a *= Number(win.getComputedStyle(e).opacity);
-          return a;
-        };
+        const opacity = new Map([[doc.body, Number(win.getComputedStyle(doc.body).opacity)]]);
         for (const e of doc.body.querySelectorAll('*')) {
-          const st = win.getComputedStyle(e),
-            b = e.getBoundingClientRect();
-          if (st.display === 'none' || !b.width) continue;
-          g2.globalAlpha = alpha(e);
+          const st = win.getComputedStyle(e);
+          const alpha = Number(st.opacity) * (opacity.get(e.parentElement) ?? 1);
+          opacity.set(e, alpha);
+          if (st.display === 'none' || st.visibility === 'hidden' || !alpha) continue;
+          const b = e.getBoundingClientRect();
+          if (!b.width) continue;
+          g2.globalAlpha = alpha;
+          if (e.id === 'scanLine') {
+            const sight = e.parentElement.getBoundingClientRect();
+            g2.save();
+            g2.beginPath();
+            g2.rect(sight.x, sight.y, sight.width, sight.height);
+            g2.clip();
+            const gradient = g2.createLinearGradient(0, b.y, 0, b.bottom);
+            gradient.addColorStop(0, 'transparent');
+            gradient.addColorStop(1, st.getPropertyValue('--green').trim());
+            g2.fillStyle = gradient;
+            g2.fillRect(b.x, b.y, b.width, b.height);
+            g2.restore();
+            continue;
+          }
+          if (e.id === 'ripple') {
+            const width = parseFloat(st.borderTopWidth) * (b.width / e.offsetWidth);
+            g2.save();
+            g2.strokeStyle = st.borderTopColor;
+            g2.lineWidth = width;
+            g2.beginPath();
+            g2.ellipse(
+              b.x + b.width / 2,
+              b.y + b.height / 2,
+              (b.width - width) / 2,
+              (b.height - width) / 2,
+              0,
+              0,
+              Math.PI * 2,
+            );
+            g2.stroke();
+            g2.restore();
+            continue;
+          }
+          if (e.id === 'checkStroke') {
+            const svg = e.ownerSVGElement;
+            const box = svg.getBoundingClientRect();
+            const { width, height } = svg.viewBox.baseVal;
+            const length = e.getTotalLength();
+            g2.save();
+            g2.translate(box.x, box.y);
+            g2.scale(box.width / width, box.height / height);
+            g2.strokeStyle = st.stroke;
+            g2.lineWidth = parseFloat(st.strokeWidth);
+            g2.lineCap = st.strokeLinecap;
+            g2.lineJoin = st.strokeLinejoin;
+            g2.setLineDash([length]);
+            g2.lineDashOffset = (parseFloat(st.strokeDashoffset) || 0) * length;
+            g2.stroke(new Path2D(e.getAttribute('d')));
+            g2.restore();
+            continue;
+          }
           if (st.backgroundColor !== 'rgba(0, 0, 0, 0)') {
             g2.fillStyle = st.backgroundColor;
             g2.beginPath();
@@ -858,6 +912,7 @@
       rim.position.set(-0.3, 0.4, -0.2);
       scene.add(rim);
       const draw = () => r.render(scene, cam);
+      c.addEventListener('change', draw);
       const draco = new DRACOLoader().setDecoderPath(
         'https://unpkg.com/three@0.170.0/examples/jsm/libs/draco/',
       );
@@ -922,7 +977,7 @@
         draw();
       }).observe(el);
       r.setAnimationLoop(() => {
-        if (el.clientWidth && c.update()) draw();
+        if (el.clientWidth) c.update();
       });
     }
 
@@ -1111,7 +1166,31 @@
       allowPrivateHttp: true,
       authorization: async () => authorization,
     });
-    let voice, sessionId, captions;
+    let voice, sessionId, captions, audioTimer;
+    function stopVoiceMeter() {
+      if (audioTimer === undefined) return;
+      clearInterval(audioTimer);
+      audioTimer = undefined;
+      send({ type: 'audio', level: -60 });
+    }
+    function updateVoiceMeter() {
+      if (reducedMotion.matches || document.hidden || voice?.getState().lifecycle !== 'running') {
+        stopVoiceMeter();
+        return;
+      }
+      if (audioTimer !== undefined) return;
+      let previousLevel;
+      const sample = () => {
+        const { remote: level } = voice.getAudioLevels();
+        if (level === previousLevel) return;
+        previousLevel = level;
+        send({ type: 'audio', level });
+      };
+      sample();
+      audioTimer = setInterval(sample, 200);
+    }
+    reducedMotion.addEventListener('change', updateVoiceMeter);
+    document.addEventListener('visibilitychange', updateVoiceMeter);
     async function startCall() {
       setStatus('connecting');
       voice = createAgoraVoiceSession({
@@ -1158,6 +1237,8 @@
         return;
       }
       setStatus('live');
+      voice.addEventListener('statechange', updateVoiceMeter);
+      updateVoiceMeter();
       window.simLensGlow(true);
       if ($('view').dataset.source === 'home') setSource('cam');
       captions = new AbortController();
@@ -1182,6 +1263,7 @@
       }
     }
     async function endCall() {
+      stopVoiceMeter();
       captions?.abort();
       try {
         await voice?.stop();
