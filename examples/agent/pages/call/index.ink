@@ -54,6 +54,7 @@
       photoStatus: '',
       reading: null,
       lastAi: '',
+      shownValue: '',
     },
     onLoad() {
       this.unloaded = false;
@@ -225,6 +226,7 @@
       if (this.data.inkCamera && (this.data.cameraOpen || this.photoController)) this.cancelPhoto();
     },
     onUnload() {
+      clearInterval(this.rollTimer);
       this.unloaded = true;
       void this.releaseForExit();
     },
@@ -362,12 +364,31 @@
         }
       }
     },
+    // Rolls the reading number up from 0 to its value in 500ms, easing out. Only the text changes, so it works on the lens runtime.
+    rollValue(value) {
+      clearInterval(this.rollTimer);
+      const m = /^(\d+(?:\.(\d+))?)(.*)$/.exec(value ?? '');
+      if (!m) return this.setData({ shownValue: '' });
+      const target = Number(m[1]);
+      const digits = m[2]?.length ?? 0;
+      const started = Date.now();
+      this.rollTimer = setInterval(() => {
+        const t = Math.min(1, (Date.now() - started) / 500);
+        const eased = 1 - (1 - t) ** 3;
+        this.setData({ shownValue: `${(target * eased).toFixed(digits)}${m[3]}` });
+        if (t >= 1) clearInterval(this.rollTimer);
+      }, 40);
+    },
     showCaptions(messages, source) {
       if (!this.reader || !messages.length) return;
       this.reader.ingest(messages, source);
       const said = messages.filter((m) => m.role === 'assistant').at(-1);
       const reading = said && readingFromCaption(said.text, this.data.reading);
-      if (reading && JSON.stringify(reading) !== JSON.stringify(this.data.reading)) this.setData({ reading });
+      if (reading && JSON.stringify(reading) !== JSON.stringify(this.data.reading)) {
+        const rolled = reading.value !== this.data.reading?.value;
+        this.setData({ reading });
+        if (rolled) this.rollValue(reading.value);
+      }
       if (said && said.text !== this.data.lastAi) this.setData({ lastAi: said.text });
       if (this.data.captionStatus !== source && (source === 'live' || !this.relayLive))
         this.setData({ captionStatus: source });
@@ -611,8 +632,10 @@
     <view class="body {{(!cameraOpen && captionPage && (canControl || reviewAfterCall)) ? 'caption-body' : ''}}">
       <camera ink:if="{{cameraOpen}}" class="camera-preview"></camera>
       <view ink:elif="{{reading && active && !readingCaptions}}" class="lens">
-        <view class="sight {{photoBusy || reading.state === 'ask' ? 'strong' : ''}}">
+        <view class="sight {{photoBusy || reading.state === 'ask' ? 'strong' : ''}} {{photoBusy ? 'scanning' : ''}}">
           <view class="corner tl"></view><view class="corner tr"></view><view class="corner bl"></view><view class="corner br"></view>
+          <view ink:if="{{photoBusy}}" class="scanline"></view>
+          <view ink:if="{{!photoBusy && (reading.state === 'flagged' || reading.state === 'fixed' || reading.state === 'in')}}" class="ripple"></view>
         </view>
         <view ink:if="{{photoBusy}}" class="label"><text class="label-meta">Reading {{reading.gauge}}…</text></view>
         <view ink:elif="{{reading.state === 'ask'}}" class="label alert">
@@ -621,7 +644,7 @@
           <view class="alert-actions"><text class="alert-action">Flag</text><text class="alert-action">It's fine</text></view>
         </view>
         <view ink:else class="label">
-          <view class="label-row"><text class="label-gauge">{{reading.gauge}}</text><text class="label-value">{{reading.value}}</text><text ink:if="{{reading.limit}}" class="label-meta">limit {{reading.limit}}</text></view>
+          <view class="label-row"><text class="label-gauge">{{reading.gauge}}</text><text class="label-value">{{shownValue || reading.value}}</text><text ink:if="{{reading.limit}}" class="label-meta">limit {{reading.limit}}</text></view>
           <text class="label-verdict">{{reading.state === 'flagged' ? '! flagged, photo attached' : reading.state === 'fixed' ? '✓ in range, logged with your note' : '✓ in range'}}</text>
         </view>
         <view class="ornament">
@@ -744,6 +767,34 @@
   .tr { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
   .bl { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; }
   .br { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
+  /* C9 motion: one move at a time, each plays once. */
+  .scanning .tl { animation: snap-tl 160ms ease-out; }
+  .scanning .tr { animation: snap-tr 160ms ease-out; }
+  .scanning .bl { animation: snap-bl 160ms ease-out; }
+  .scanning .br { animation: snap-br 160ms ease-out; }
+  @keyframes snap-tl { from { transform: translate(-8px, -8px); } to { transform: translate(0, 0); } }
+  @keyframes snap-tr { from { transform: translate(8px, -8px); } to { transform: translate(0, 0); } }
+  @keyframes snap-bl { from { transform: translate(-8px, 8px); } to { transform: translate(0, 0); } }
+  @keyframes snap-br { from { transform: translate(8px, 8px); } to { transform: translate(0, 0); } }
+  .scanline {
+    position: absolute; left: 6px; right: 6px; top: 0; height: 2px; background-color: rgba(64, 255, 94, 0.72);
+    opacity: 0; animation: scan 600ms ease-in-out 160ms 1 forwards;
+  }
+  @keyframes scan { 0% { transform: translateY(0); opacity: 0.72; } 100% { transform: translateY(108px); opacity: 0; } }
+  .ripple {
+    position: absolute; left: 70px; top: 25px; width: 60px; height: 60px; border-radius: 30px;
+    border-width: 1px; border-style: solid; border-color: rgba(64, 255, 94, 0.72);
+    opacity: 0; animation: ripple 450ms ease-out 1 forwards;
+  }
+  @keyframes ripple { 0% { transform: scale(0.2); opacity: 0.72; } 100% { transform: scale(2.4); opacity: 0; } }
+  .alert { animation: alert-in 400ms ease-out 1 both; }
+  @keyframes alert-in {
+    0% { transform: scale(0.96); border-color: rgba(64, 255, 94, 0.72); }
+    25% { border-color: #40ff5e; }
+    50% { transform: scale(1); border-color: rgba(64, 255, 94, 0.72); }
+    75% { border-color: #40ff5e; }
+    100% { transform: scale(1); border-color: rgba(64, 255, 94, 0.72); }
+  }
   .label {
     min-width: 200px; padding: 8px 12px; border-radius: 16px; flex-direction: column; align-items: center;
     border-width: 1px; border-style: solid; border-color: rgba(64, 255, 94, 0.48); background-color: rgba(64, 255, 94, 0.06);
