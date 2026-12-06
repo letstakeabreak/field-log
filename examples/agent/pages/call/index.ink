@@ -55,6 +55,7 @@
       reading: null,
       lastAi: '',
       hud: 'seek',
+      micFocus: 0,
       shownValue: '',
     },
     onLoad() {
@@ -617,6 +618,13 @@
         this.speakingUntil = Date.now() + 450;
       if (!audible || state.speakerMuted) this.speakingUntil = 0;
       const speaking = Date.now() < this.speakingUntil;
+      // Listening ring: the wearer's mic level pulls the ring in (65 px quiet, 44 px loud).
+      // Attack fast, release slow, so it breathes instead of flickering.
+      const target = audible && !state.microphoneMuted ? Math.min(1, Math.max(0, (levels.local + 50) / 30)) : 0;
+      const prev = this.micLevel || 0;
+      this.micLevel = prev + (target - prev) * (target > prev ? 0.85 : 0.45);
+      const focus = Math.round(this.micLevel * 5);
+      if (focus !== this.data.micFocus) this.setData({ micFocus: focus });
       this.renderCall(state, speaking);
     },
 
@@ -686,6 +694,8 @@
     </view>
     <view class="choice c-left"><image class="choice-icon" src="/assets/icon-flag.svg" mode="aspectFit" /></view>
     <view class="choice c-right"><image class="choice-icon" src="/assets/icon-check.svg" mode="aspectFit" /></view>
+    <view class="mic-ring focus-{{micFocus}}"></view>
+    <image class="mic-icon" src="/assets/microphone.svg" mode="aspectFit" />
     <view class="readout">
       <text class="line1">{{reading ? reading.gauge + ' ' + (shownValue || reading.value) : ''}}</text>
       <text ink:if="{{reading && reading.limit}}" class="line2">limit {{reading.limit}}</text>
@@ -742,4 +752,22 @@
   .choice-icon { width: 22px; height: 22px; --image-svg-tint: #40ff5e; }
   .hud-over .c-left { transform: translate(-100px, 0) scale(1); }
   .hud-over .c-right { transform: translate(100px, 0) scale(1); }
+  /* Listening (Figma "Rounds v4 7 듣는 중"): a mic in a ring 122 px below the reticle. Only the ring moves. */
+  .mic-ring, .mic-icon { position: absolute; }
+  .mic-ring {
+    left: 207.5px; top: 265.5px; width: 65px; height: 65px; border-radius: 32.5px;
+    border-width: 2.5px; border-style: solid; border-color: #40ff5e;
+    transition: transform 160ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .mic-ring.focus-0 { transform: scale(1.000); }
+  .mic-ring.focus-1 { transform: scale(0.935); }
+  .mic-ring.focus-2 { transform: scale(0.871); }
+  .mic-ring.focus-3 { transform: scale(0.806); }
+  .mic-ring.focus-4 { transform: scale(0.742); }
+  .mic-ring.focus-5 { transform: scale(0.677); }
+  .mic-icon { left: 229px; top: 287px; width: 22px; height: 22px; --image-svg-tint: #40ff5e; }
+  .hud-lock .mic-ring, .hud-ok .mic-ring, .hud-over .mic-ring, .hud-flag .mic-ring, .hud-fix .mic-ring,
+  .hud-idle .mic-ring, .hud-failed .mic-ring,
+  .hud-lock .mic-icon, .hud-ok .mic-icon, .hud-over .mic-icon, .hud-flag .mic-icon, .hud-fix .mic-icon,
+  .hud-idle .mic-icon, .hud-failed .mic-icon { display: none; }
 </style>
