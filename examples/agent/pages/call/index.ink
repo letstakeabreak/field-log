@@ -54,6 +54,7 @@
       photoStatus: '',
       reading: null,
       lastAi: '',
+      previewUrl: '',
       shownValue: '',
     },
     onLoad() {
@@ -69,6 +70,9 @@
           if (!this.data.photoBusy) this.setData({ photoStatus: '' });
         }
         if ((this.data.canControl || this.data.reviewAfterCall) && !this.data.cameraOpen && this.reader) this.renderCaptions(now);
+        const wantPreview = this.data.active && !this.data.photoBusy && !this.data.cameraOpen && !this.data.readingCaptions;
+        if (wantPreview && !this.cameraStream && !this.previewRequest && !this.previewFailed) void this.startPreview();
+        else if (!wantPreview && (this.cameraStream || this.previewRequest)) this.stopPreview();
       }, 100);
       this.backend = createHttpVoiceBackend({
         baseURL: configuration.backendURL,
@@ -227,8 +231,36 @@
     },
     onUnload() {
       clearInterval(this.rollTimer);
+      this.stopPreview();
       this.unloaded = true;
       void this.releaseForExit();
+    },
+    // Live camera behind the sight (aiui_ref 2-components/video.en-US.md 19-50). Released while a still is taken.
+    async startPreview() {
+      const request = {};
+      this.previewRequest = request;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        if (this.previewRequest !== request || this.unloaded) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        this.cameraStream = stream;
+        this.cameraURL = URL.createObjectURL(stream);
+        this.setData({ previewUrl: this.cameraURL });
+      } catch {
+        this.previewFailed = true;
+      } finally {
+        if (this.previewRequest === request) this.previewRequest = null;
+      }
+    },
+    stopPreview() {
+      this.previewRequest = null;
+      this.cameraStream?.getTracks().forEach((track) => track.stop());
+      this.cameraStream = null;
+      if (this.cameraURL) URL.revokeObjectURL(this.cameraURL);
+      this.cameraURL = '';
+      if (!this.unloaded && this.data.previewUrl) this.setData({ previewUrl: '' });
     },
     releaseForExit() {
       if (this.readerClock != null) clearInterval(this.readerClock);
@@ -389,7 +421,11 @@
         this.setData({ reading });
         if (rolled) this.rollValue(reading.value);
       }
-      if (said && said.text !== this.data.lastAi) this.setData({ lastAi: said.text });
+      if (said) {
+        const last = said.text.trim().split(/(?<=[.!?])\s+/).pop() || '';
+        const short = last.length > 30 ? `${last.slice(0, 29)}…` : last;
+        if (short !== this.data.lastAi) this.setData({ lastAi: short });
+      }
       if (this.data.captionStatus !== source && (source === 'live' || !this.relayLive))
         this.setData({ captionStatus: source });
       if (!this.pageHidden && !this.data.cameraOpen) this.renderCaptions(Date.now());
@@ -610,7 +646,7 @@
 </script>
 <page>
   <view ink:if="{{closing}}" class="screen closing-screen"><text class="prompt">Closing…</text></view>
-  <view ink:else class="screen tone-{{orbColor}} {{reading && active && !readingCaptions ? 'has-reading' : ''}}" bindtap="activateSelection">
+  <view ink:else class="screen tone-{{orbColor}} {{active && !readingCaptions && !captionPage ? 'has-reading' : ''}}" bindtap="activateSelection">
     <view ink:if="{{!active && !reviewAfterCall}}" class="home-heading">
       <image class="home-tower" src="/assets/gauge.svg" mode="aspectFit" />
       <view class="home-title">
@@ -622,22 +658,21 @@
     <view ink:else class="header">
       <text ink:if="{{!cameraOpen && active && photoStatus}}" class="state">{{photoStatus}}</text>
       <text ink:else class="speaker">{{!cameraOpen && captionPage && (canControl || reviewAfterCall) ? (captionSpeaker === 'user' ? 'You' : copy.name) : copy.name}}</text>
-      <text ink:if="{{!cameraOpen && !readingCaptions && !photoStatus && ((canControl && photoReady) || reviewAfterCall)}}" class="hint">Swipe to select</text>
-      <view ink:if="{{!(reading && active && !readingCaptions)}}" class="agent-state">
+            <view ink:if="{{!(active && !readingCaptions && !captionPage)}}" class="agent-state">
         <image class="status-tower" src="/assets/gauge.svg" mode="aspectFit" />
         <text class="state">{{title}}</text>
       </view>
     </view>
 
     <view class="body {{(!cameraOpen && captionPage && (canControl || reviewAfterCall)) ? 'caption-body' : ''}}">
-      <camera ink:if="{{cameraOpen}}" class="camera-preview"></camera>
-      <view ink:elif="{{reading && active && !readingCaptions}}" class="lens">
-        <view class="sight {{photoBusy || reading.state === 'ask' ? 'strong' : ''}} {{photoBusy ? 'scanning' : ''}}">
+      <view ink:if="{{cameraOpen}}" class="prompt-wrap"><text class="prompt">Taking photo…</text></view>
+      <view ink:elif="{{active && !readingCaptions && !captionPage}}" class="lens">
+        <view ink:if="{{previewUrl || photoBusy || reading}}" class="sight {{photoBusy || reading.state === 'ask' ? 'strong' : ''}}">
+          <video ink:if="{{previewUrl}}" class="live" src="{{previewUrl}}" autoplay muted />
           <view class="corner tl"></view><view class="corner tr"></view><view class="corner bl"></view><view class="corner br"></view>
-          <view ink:if="{{photoBusy}}" class="scanline"></view>
-          <view ink:if="{{!photoBusy && (reading.state === 'flagged' || reading.state === 'fixed' || reading.state === 'in')}}" class="ripple"></view>
         </view>
-        <view ink:if="{{photoBusy}}" class="label"><text class="label-meta">Reading {{reading.gauge}}…</text></view>
+        <text ink:if="{{!reading && !photoBusy}}" class="lens-hint">Look at a gauge, then say "read"</text>
+        <view ink:elif="{{photoBusy}}" class="label"><text class="label-meta">Reading gauge…</text></view>
         <view ink:elif="{{reading.state === 'ask'}}" class="label alert">
           <text class="alert-title">! {{reading.gauge}} over limit</text>
           <text class="label-meta">{{reading.value}}, limit {{reading.limit}}</text>
@@ -663,7 +698,6 @@
     </view>
 
     <view ink:if="{{cameraOpen}}" class="controls call-footer">
-      <text>Taking photo…</text>
       <text class="hint">Double-tap to exit</text>
     </view>
     <view ink:elif="{{readingCaptions}}" class="controls call-footer">
@@ -681,7 +715,7 @@
       <view class="action-strip">
         <view ink:if="{{active}}" class="action" catchtap="selectPhoto">
           <text class="cursor">{{controlFocus === 'photo' ? '>' : ''}}</text>
-          <text class="action-label">{{canResume || speakerMuted ? 'Resume sound' : 'Take photo'}}</text>
+          <text class="action-label">{{canResume || speakerMuted ? 'Resume sound' : 'Read gauge'}}</text>
         </view>
         <view ink:else class="action" catchtap="selectStart">
           <text class="cursor">{{controlFocus === 'start' ? '>' : ''}}</text>
@@ -696,7 +730,7 @@
           <text class="action-label">{{copy.end}}</text>
         </view>
       </view>
-      <text class="hint">Double-tap to exit</text>
+      <text ink:if="{{!active}}" class="hint">Double-tap to exit</text>
     </view>
     <view ink:elif="{{active}}" class="controls">
       <view ink:if="{{canControl}}" class="action" catchtap="selectVoiceMic">
@@ -767,34 +801,6 @@
   .tr { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
   .bl { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; }
   .br { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
-  /* C9 motion: one move at a time, each plays once. */
-  .scanning .tl { animation: snap-tl 160ms ease-out; }
-  .scanning .tr { animation: snap-tr 160ms ease-out; }
-  .scanning .bl { animation: snap-bl 160ms ease-out; }
-  .scanning .br { animation: snap-br 160ms ease-out; }
-  @keyframes snap-tl { from { transform: translate(-8px, -8px); } to { transform: translate(0, 0); } }
-  @keyframes snap-tr { from { transform: translate(8px, -8px); } to { transform: translate(0, 0); } }
-  @keyframes snap-bl { from { transform: translate(-8px, 8px); } to { transform: translate(0, 0); } }
-  @keyframes snap-br { from { transform: translate(8px, 8px); } to { transform: translate(0, 0); } }
-  .scanline {
-    position: absolute; left: 6px; right: 6px; top: 0; height: 2px; background-color: rgba(64, 255, 94, 0.72);
-    opacity: 0; animation: scan 600ms ease-in-out 160ms 1 forwards;
-  }
-  @keyframes scan { 0% { transform: translateY(0); opacity: 0.72; } 100% { transform: translateY(108px); opacity: 0; } }
-  .ripple {
-    position: absolute; left: 70px; top: 25px; width: 60px; height: 60px; border-radius: 30px;
-    border-width: 1px; border-style: solid; border-color: rgba(64, 255, 94, 0.72);
-    opacity: 0; animation: ripple 450ms ease-out 1 forwards;
-  }
-  @keyframes ripple { 0% { transform: scale(0.2); opacity: 0.72; } 100% { transform: scale(2.4); opacity: 0; } }
-  .alert { animation: alert-in 400ms ease-out 1 both; }
-  @keyframes alert-in {
-    0% { transform: scale(0.96); border-color: rgba(64, 255, 94, 0.72); }
-    25% { border-color: #40ff5e; }
-    50% { transform: scale(1); border-color: rgba(64, 255, 94, 0.72); }
-    75% { border-color: #40ff5e; }
-    100% { transform: scale(1); border-color: rgba(64, 255, 94, 0.72); }
-  }
   .label {
     min-width: 200px; padding: 8px 12px; border-radius: 16px; flex-direction: column; align-items: center;
     border-width: 1px; border-style: solid; border-color: rgba(64, 255, 94, 0.48); background-color: rgba(64, 255, 94, 0.06);
@@ -814,13 +820,15 @@
   }
   .ornament-mic { width: 12px; height: 12px; flex-shrink: 0; --image-svg-tint: rgba(64, 255, 94, 0.72); }
   .ornament-state { font-size: 11px; line-height: 15px; font-weight: 500; color: rgba(64, 255, 94, 0.72); flex-shrink: 0; }
-  .ornament-line { max-width: 260px; flex-shrink: 1; font-size: 11px; line-height: 15px; color: rgba(64, 255, 94, 0.48); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ornament-line { max-width: 220px; flex-shrink: 1; font-size: 11px; line-height: 15px; color: rgba(64, 255, 94, 0.48); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   /* While a reading is on the lens, the footer steps back to 24% so the label and the alert read first. */
   .has-reading .action-label, .has-reading .cursor, .has-reading .hint { color: rgba(64, 255, 94, 0.24); }
   .has-reading .action { border-color: rgba(64, 255, 94, 0.24); }
   .caption-line { width: 100%; font-size: 19px; line-height: 25px; }
   .prompt { width: 100%; font-size: 17px; line-height: 22px; }
-  .camera-preview { width: 100%; height: 100%; }
+  .live { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.72; }
+  .lens-hint { font-size: 15px; line-height: 20px; color: rgba(64, 255, 94, 0.72); }
+  .prompt-wrap { width: 100%; }
   .controls { min-height: 26px; gap: 8px; }
   .action-strip { gap: 8px; }
   .call-footer, .page-info { justify-content: space-between; }

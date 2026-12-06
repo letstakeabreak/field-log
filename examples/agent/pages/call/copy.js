@@ -2,7 +2,7 @@ const ENGLISH = {
   name: 'Rounds',
   cloud: 'Agora Cloud',
   phases: {
-    idle: { title: 'Ready', hint: 'What’s on your mind?' },
+    idle: { title: 'Ready', hint: 'Look at a gauge, then say “read”' },
     connecting: { title: 'Connecting', hint: 'Be with you in a moment…' },
     listening: { title: 'Listening', hint: 'Go ahead, I’m listening' },
     thinking: { title: 'Thinking', hint: 'Let me think about that' },
