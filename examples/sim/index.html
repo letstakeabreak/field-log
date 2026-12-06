@@ -1071,7 +1071,10 @@
     function loadScreen(file) {
       lens.src = `/sim/screens/${file}.html`;
       lens.onload = () => {
-        lens.contentDocument?.documentElement.classList.toggle('wearer', $('view').dataset.mode === 'wearer');
+        lens.contentDocument?.documentElement.classList.toggle(
+          'wearer',
+          $('view').dataset.mode === 'wearer',
+        );
         const flags = lens.contentWindow.SIM_FLAGS ?? {};
         $('flags').replaceChildren(
           ...Object.entries(flags).map(([name, f], i) => {
@@ -1263,7 +1266,8 @@
     }
     async function pollCaptions(id, signal) {
       let after = 0,
-        last = '';
+        last = '',
+        failures = 0;
       while (!signal.aborted) {
         try {
           const f = await backend.getCaptions({ sessionId: id, after, signal });
@@ -1276,7 +1280,11 @@
               window.readingQuietUntil = Date.now() + 8000;
             say(m.text);
           }
+          failures = 0;
         } catch {
+          // The backend client hides the HTTP status, so three failed polls in a row (about 3 s)
+          // mean the session is gone (server restart or expiry): stop polling and photos, show Start call.
+          if (!signal.aborted && ++failures >= 3) return void endCall();
           if (!signal.aborted) await new Promise((r) => setTimeout(r, 1000));
         }
       }

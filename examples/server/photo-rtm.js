@@ -162,7 +162,10 @@ export function createPhotoSender(client, account, timeout = 12000) {
           // An image in the context is not a user turn, so the LLM stays silent. Ask for one reply per photo.
           // No nagging: after one "Can't read it", stay quiet until a reading lands or the wearer speaks.
           const lastTurn = globalThis.lastTurn;
-          const nagged = lastTurn?.role !== 'user' && /can'?t read/i.test(lastTurn?.text ?? '');
+          const silent = lastTurn?.role !== 'user' && /can['’]?t read/i.test(lastTurn?.text ?? '');
+          // During the silence still ask on every 3rd photo, so aiming at a gauge reads within one cycle.
+          globalThis.silentPhotos = silent ? (globalThis.silentPhotos ?? 0) + 1 : 0;
+          const nagged = silent && globalThis.silentPhotos % 3 !== 0;
           if (result === 'received' && !nagged)
             void Promise.resolve()
               .then(() =>
