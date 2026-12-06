@@ -127,9 +127,29 @@ export function createCaptionBrowser({ executablePath } = {}) {
         }
       });
       await page.exposeFunction('updateCaptions', (messages) => {
+        const last = Array.isArray(messages) ? messages[messages.length - 1] : null;
+        if (last)
+          process.stdout.write(
+            JSON.stringify({
+              time: new Date().toISOString(),
+              event: 'caption.debug',
+              role: last.role ?? last.speaker ?? '',
+              text: String(last.text ?? last.content ?? '').slice(0, 160),
+            }) + '\n',
+          );
         if (!controller.signal.aborted) onUpdate(messages);
       });
       await page.exposeFunction('updateCaptionState', report);
+      // Debug: raw agent RTM envelopes (module and object only, never image data).
+      await page.exposeFunction('reportRtm', (line) => {
+        process.stdout.write(
+          JSON.stringify({
+            time: new Date().toISOString(),
+            event: 'rtm.raw',
+            line: String(line).slice(0, 300),
+          }) + '\n',
+        );
+      });
       await page.exposeFunction('reportPhotoLuminance', (photoId, source, sent) => {
         const trial = photoTrials.get(photoId);
         photoTrials.delete(photoId);

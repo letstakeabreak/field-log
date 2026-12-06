@@ -404,7 +404,11 @@ export function readingFromCaption(text, previous = null) {
   if (m) {
     const unit = /bar/i.test(m[4] ?? '') ? 'bar' : '°C';
     // The code decides the verdict when the limit is known; the model's words are only a fallback.
-    const verdict = judge(m[3], { max: limitOf(text) });
+    const low = /\b(below|under) the minimum\b/i.test(text);
+    const verdict = judge(
+      m[3],
+      low ? { min: limitOf(text.replace(/minimum(?: of)?/i, 'limit')) } : { max: limitOf(text) },
+    );
     const within = verdict ? verdict === 'in' : /within range|\bfine\b/i.test(text);
     return {
       gauge: `${m[1].toUpperCase()}-${m[2]}`,

@@ -131,6 +131,9 @@ export function createPhotoSender(client, account, timeout = 12000) {
       const data =
         typeof event.message === 'string' ? event.message : new TextDecoder().decode(event.message);
       const envelope = JSON.parse(data);
+      globalThis.reportRtm?.(
+        `${event.customType ?? ''} ${envelope.object ?? ''} ${envelope.module ?? ''} ${String(envelope.message ?? envelope.text ?? '').slice(0, 200)}`,
+      );
       if (
         envelope.module !== 'context' ||
         !['message.info', 'message.error'].includes(envelope.object)
@@ -162,7 +165,7 @@ export function createPhotoSender(client, account, timeout = 12000) {
                   account.agentUserId,
                   JSON.stringify({
                     message: 'Read the gauge in the latest photo. If none is visible, stay silent.',
-                    priority: 'APPEND',
+                    priority: 'INTERRUPT',
                   }),
                   { channelType: 'USER', customType: 'user.transcription' },
                 ),
