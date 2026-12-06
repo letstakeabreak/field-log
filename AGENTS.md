@@ -36,3 +36,13 @@
 
 - 완료라고 적을 때는 확인 방법과 결과를 같이 적습니다(테스트 통과 수, 화면 확인, 출력 한 줄).
 - 서버와 공용 로직: `npm test`가 끝나고 통과해야 합니다(멈춤 원인은 Codex 할 일 C1).
+
+## 5. 원격 저장소 (비공개 `field-log`, 원격 이름 `field`)
+
+- 브랜치는 `my-agent` 하나만 씁니다. 새 브랜치나 PR은 만들지 않습니다.
+- 푸시 전에 `git pull --rebase field my-agent`를 하고, 충돌이 자기 레인 밖 파일에서 나면 멈추고 이슈로 알립니다.
+- 푸시: `git push field my-agent`. 강제 푸시는 금지입니다.
+- 푸시 직전 검사: `git diff --cached --name-only`에 `.env`, `configuration.local.js`, `*.pem`이 없어야 합니다.
+- 이슈는 넘기는 일과 막힌 일에만 씁니다. 제목 `[claude→codex] 무엇` 또는 `[codex→claude] 무엇`, 막힘이면 `[막힘]`을 앞에 붙입니다. `gh issue create -R letstakeabreak/field-log` / `gh issue list -R letstakeabreak/field-log`. 끝나면 확인 결과를 댓글로 남기고 닫습니다.
+- 할 일 판은 계속 `docs/TASKS.md`입니다. GitHub Actions는 쓰지 않습니다.
+- 공개 전환은 16:10에 사용자 확인 뒤 Claude가 합니다. 저장소 이름, 설명, README 첫 화면에는 안경, Rokid, Agora를 쓰지 않습니다.
