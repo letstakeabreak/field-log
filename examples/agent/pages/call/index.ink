@@ -71,7 +71,8 @@
         }
         if ((this.data.canControl || this.data.reviewAfterCall) && !this.data.cameraOpen && this.reader) this.renderCaptions(now);
         const r = this.data.reading;
-        const hud = this.data.photoBusy ? 'lock' : r?.state === 'ask' ? 'over' : r && now < (this.showUntil || 0) ? 'ok' : 'seek';
+        const shown = r && now < (this.showUntil || 0);
+        const hud = this.data.photoBusy ? 'lock' : r?.state === 'ask' ? 'over' : !shown ? 'seek' : r.state === 'flagged' ? 'flag' : r.state === 'fixed' ? 'fix' : 'ok';
         if (hud !== this.data.hud) this.setData({ hud });
         // Proactive reading: every 8 s take a frame by itself. Pause while the agent talks or waits for yes or no.
         if (this.data.canControl && this.data.photoReady && !this.data.photoBusy && !this.photoController &&
@@ -637,65 +638,72 @@
   };
 </script>
 <page>
-  <view class="screen hud-{{active ? hud : 'idle'}}" bindtap="tapLens">
+  <view class="screen hud-{{closing ? 'idle' : active ? hud : phase === 'failed' ? 'failed' : 'idle'}}" bindtap="tapLens">
     <view class="reticle">
       <view class="ring"></view>
       <view class="tick t-top"></view><view class="tick t-bottom"></view><view class="tick t-left"></view><view class="tick t-right"></view>
       <view class="dot"></view>
+      <image class="icon i-check" src="/assets/icon-check.svg" mode="aspectFit" />
+      <image class="icon i-warn" src="/assets/icon-warn.svg" mode="aspectFit" />
+      <image class="icon i-flag" src="/assets/icon-flag.svg" mode="aspectFit" />
+      <image class="icon i-pencil" src="/assets/icon-pencil.svg" mode="aspectFit" />
     </view>
-    <text class="choice c-left">Flag</text>
-    <text class="choice c-right">Fine</text>
+    <view class="choice c-left"><image class="choice-icon" src="/assets/icon-flag.svg" mode="aspectFit" /></view>
+    <view class="choice c-right"><image class="choice-icon" src="/assets/icon-check.svg" mode="aspectFit" /></view>
     <view class="readout">
-      <text class="line1">{{reading ? (reading.state === 'ask' ? '! ' : '') + reading.gauge + ' ' + (shownValue || reading.value) : ''}}</text>
-      <text class="line2">{{!reading ? '' : reading.state === 'ask' ? 'Over ' + reading.limit + '. Flag it?' : reading.state === 'flagged' ? '! Flagged, photo attached' : reading.state === 'fixed' ? '✓ in range, noted' : '✓ in range'}}</text>
+      <text class="line1">{{reading ? reading.gauge + ' ' + (shownValue || reading.value) : ''}}</text>
+      <text ink:if="{{reading && reading.limit}}" class="line2">limit {{reading.limit}}</text>
     </view>
-    <text class="seek">{{closing ? 'Closing…' : !active ? (phase === 'failed' ? 'Can’t connect. Tap to retry' : phase === 'stopped' ? 'Round ended. Tap to start' : 'Starting…') : 'Look at a gauge'}}</text>
   </view>
 </page>
 <style>
-  /* C10 reticle HUD (docs/C10_reticle_hud.md): one fixed reticle at (240,176); everything grows out of it and returns.
-     Green only, black is transparent, nothing within 48px of the edge. Transitions on transform and opacity only. */
+  /* Rounds lens v4 (Figma 12:2): icon-only reticle HUD. The Rokid lens is binary: every pixel is #40ff5e at full
+     strength or off, so nothing uses opacity. Hierarchy comes from size, stroke weight (2.5 main, 1.5 secondary) and
+     dashes. Elements hide by scaling to 0 and appear by scaling out of the reticle at (240,176). */
   .screen { position: relative; width: 480px; height: 352px; }
-  .reticle, .ring, .tick, .dot, .choice, .readout, .seek { position: absolute; }
+  .reticle, .ring, .tick, .dot, .icon, .choice, .readout { position: absolute; }
   .reticle { left: 210px; top: 146px; width: 60px; height: 60px; }
-  .dot { left: 28px; top: 28px; width: 4px; height: 4px; border-radius: 2px; background-color: rgba(64, 255, 94, 0.72); }
-  .tick { background-color: rgba(64, 255, 94, 0.48); transition: transform 250ms cubic-bezier(0.65, 0, 0.35, 1); }
-  .t-top { left: 29px; top: 12px; width: 2px; height: 8px; }
-  .t-bottom { left: 29px; top: 40px; width: 2px; height: 8px; }
-  .t-left { left: 12px; top: 29px; width: 8px; height: 2px; }
-  .t-right { left: 40px; top: 29px; width: 8px; height: 2px; }
+  .dot { left: 28px; top: 28px; width: 4px; height: 4px; border-radius: 2px; background-color: #40ff5e;
+    transition: transform 250ms cubic-bezier(0.65, 0, 0.35, 1); }
+  .tick { background-color: #40ff5e; transition: transform 250ms cubic-bezier(0.65, 0, 0.35, 1); }
+  .t-top { left: 29px; top: 10px; width: 1.5px; height: 8px; }
+  .t-bottom { left: 29px; top: 42px; width: 1.5px; height: 8px; }
+  .t-left { left: 10px; top: 29px; width: 8px; height: 1.5px; }
+  .t-right { left: 42px; top: 29px; width: 8px; height: 1.5px; }
   .hud-lock .t-top { transform: translateY(6px); }
   .hud-lock .t-bottom { transform: translateY(-6px); }
   .hud-lock .t-left { transform: translateX(6px); }
   .hud-lock .t-right { transform: translateX(-6px); }
   .ring {
     left: 8px; top: 8px; width: 44px; height: 44px; border-radius: 22px;
-    border-width: 2px; border-style: solid; border-color: rgba(64, 255, 94, 0.72);
-    opacity: 0; transform: scale(0.4);
-    transition: transform 450ms cubic-bezier(0.65, 0, 0.35, 1), opacity 450ms cubic-bezier(0.65, 0, 0.35, 1);
+    border-width: 2.5px; border-style: solid; border-color: #40ff5e;
+    transform: scale(0); transition: transform 400ms cubic-bezier(0.65, 0, 0.35, 1);
   }
-  .hud-lock .ring { opacity: 1; transform: scale(1); }
-  .hud-ok .ring { opacity: 0; transform: scale(2.7); }
-  .hud-over .ring { opacity: 1; transform: scale(1.25); border-color: #40ff5e; }
+  .hud-lock .ring { transform: scale(1); border-style: dashed; border-width: 1.5px; }
+  .hud-ok .ring, .hud-over .ring, .hud-flag .ring, .hud-fix .ring, .hud-failed .ring { transform: scale(1); }
+  .hud-ok .tick, .hud-over .tick, .hud-flag .tick, .hud-fix .tick, .hud-failed .tick { transform: scale(0); }
+  .hud-ok .dot, .hud-over .dot, .hud-flag .dot, .hud-fix .dot, .hud-failed .dot { transform: scale(0); }
+  .icon {
+    left: 18px; top: 18px; width: 24px; height: 24px; --image-svg-tint: #40ff5e;
+    transform: scale(0); transition: transform 300ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .hud-ok .i-check, .hud-over .i-warn, .hud-failed .i-warn, .hud-flag .i-flag, .hud-fix .i-pencil { transform: scale(1); }
   .readout {
     left: 48px; top: 214px; width: 384px; flex-direction: column; align-items: center;
-    opacity: 0; transform: translateY(-34px) scale(0.6);
-    transition: transform 350ms cubic-bezier(0.65, 0, 0.35, 1), opacity 350ms cubic-bezier(0.65, 0, 0.35, 1);
+    transform: translateY(-38px) scale(0);
+    transition: transform 350ms cubic-bezier(0.65, 0, 0.35, 1);
   }
-  .hud-ok .readout, .hud-over .readout { opacity: 1; transform: translateY(0) scale(1); }
+  .hud-ok .readout, .hud-over .readout, .hud-flag .readout, .hud-fix .readout { transform: translateY(0) scale(1); }
   .line1 { font-size: 40px; line-height: 46px; font-weight: 700; color: #40ff5e; text-align: center; }
-  .line2 { font-size: 20px; line-height: 26px; font-weight: 500; color: rgba(64, 255, 94, 0.72); text-align: center; }
+  .line2 { font-size: 20px; line-height: 26px; font-weight: 400; color: #40ff5e; text-align: center; }
   .choice {
-    left: 210px; top: 162px; width: 60px; text-align: center; font-size: 20px; line-height: 28px; font-weight: 600;
-    color: rgba(64, 255, 94, 0.72); opacity: 0; transform: translate(0, 0) scale(0.6);
-    transition: transform 300ms cubic-bezier(0.65, 0, 0.35, 1), opacity 300ms cubic-bezier(0.65, 0, 0.35, 1);
+    left: 216px; top: 152px; width: 48px; height: 48px; border-radius: 24px; align-items: center; justify-content: center;
+    border-width: 2.5px; border-style: solid; border-color: #40ff5e;
+    transform: translate(0, 0) scale(0);
+    transition: transform 300ms cubic-bezier(0.65, 0, 0.35, 1);
   }
-  .c-right { transition-delay: 40ms; }
-  .hud-over .c-left { opacity: 1; transform: translate(-96px, -22px) scale(1); }
-  .hud-over .c-right { opacity: 1; transform: translate(96px, -22px) scale(1); }
-  .seek {
-    left: 48px; top: 222px; width: 384px; text-align: center; font-size: 20px; line-height: 26px;
-    color: rgba(64, 255, 94, 0.48); opacity: 1; transition: opacity 300ms cubic-bezier(0.65, 0, 0.35, 1);
-  }
-  .hud-lock .seek, .hud-ok .seek, .hud-over .seek { opacity: 0; }
+  .c-right { border-width: 1.5px; border-style: dashed; transition-delay: 40ms; }
+  .choice-icon { width: 22px; height: 22px; --image-svg-tint: #40ff5e; }
+  .hud-over .c-left { transform: translate(-100px, 0) scale(1); }
+  .hud-over .c-right { transform: translate(100px, 0) scale(1); }
 </style>

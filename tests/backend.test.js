@@ -915,8 +915,8 @@ test('Field Inspector starts and stops from the glasses client without a Studio 
     decodeURIComponent(endpoint.pathname.slice('/pub/'.length)),
   );
   assert.deepEqual(join.properties.remote_rtc_uids, [endpoint.searchParams.get('stringuid')]);
-  assert.equal(join.properties.asr.language, 'en-US');
-  assert.equal(join.properties.asr.params.language, 'en-US');
+  assert.equal(join.properties.asr.language, 'multi');
+  assert.equal(join.properties.asr.params.language, 'multi');
   const { system_messages, max_history, greeting_message } = join.properties.llm;
   assert.ok(inspectorInstructions.trim());
   assert.deepEqual(system_messages, [{ role: 'system', content: inspectorInstructions }]);

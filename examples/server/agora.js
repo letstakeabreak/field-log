@@ -169,8 +169,9 @@ export function createAgoraAgentFactory({
                     ? {
                         asr: {
                           vendor: 'deepgram',
-                          language: 'en-US',
-                          params: { language: 'en-US' },
+                          // Nova-3 code-switching: English, Korean, Japanese and others in one stream.
+                          language: 'multi',
+                          params: { language: 'multi', model: 'nova-3' },
                         },
                         llm: {
                           system_messages: [
@@ -187,7 +188,10 @@ export function createAgoraAgentFactory({
                         },
                         tts: {
                           vendor: 'minimax',
-                          params: { voice_setting: { voice_id: 'English_captivating_female1' } },
+                          params: {
+                            voice_setting: { voice_id: 'English_captivating_female1' },
+                            language_boost: 'auto',
+                          },
                         },
                       }
                     : {
