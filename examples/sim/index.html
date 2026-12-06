@@ -697,6 +697,7 @@
     </aside>
   </main>
 
+  <script src="/sim/whip-polyfill.js"></script>
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -1243,6 +1244,15 @@
       if ($('view').dataset.source === 'home') setSource('cam');
       captions = new AbortController();
       pollCaptions(sessionId, captions.signal);
+      autoPhotos(captions.signal);
+    }
+    // Same cadence as the glasses: the next photo goes 3 s after the previous one settles. Enter still works.
+    async function autoPhotos(signal) {
+      while (!signal.aborted) {
+        await new Promise((r) => setTimeout(r, 3000));
+        if (signal.aborted || !sessionId || document.hidden) continue;
+        await takePhoto();
+      }
     }
     async function pollCaptions(id, signal) {
       let after = 0,
@@ -1272,8 +1282,10 @@
       setStatus('idle');
       window.simLensGlow(false);
     }
+    let photoInFlight = false;
     async function takePhoto() {
-      if (!sessionId) return;
+      if (!sessionId || photoInFlight) return;
+      photoInFlight = true;
       const msg = $('photoMsg');
       msg.removeAttribute('data-error');
       msg.textContent = 'Sending photo…';
@@ -1288,6 +1300,8 @@
         send({ type: 'photo', failed: true });
         msg.setAttribute('data-error', '');
         msg.textContent = 'Photo did not send. Try again.';
+      } finally {
+        photoInFlight = false;
       }
     }
     $('call').onclick = () => (voice ? endCall() : startCall());
