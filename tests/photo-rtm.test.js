@@ -106,7 +106,8 @@ test(
         const black = input();
         ctx.font = 'bold 13px sans-serif';
         ctx.fillStyle = '#fafafa';
-        ctx.fillText('7359 →', 75, 100);
+        // The RTM upload keeps the centre half of the camera frame.
+        ctx.fillText('7359 →', 330, 640);
         const darkSign = input();
         let uploads = 0,
           jpeg = false;

@@ -198,6 +198,8 @@ test('cloud error diagnostics preserve the actual HTTP status and redacted respo
 
 test('transport failure diagnostics capture the native cause and distinguish a missing response', async (t) => {
   const lines = [];
+  // The SDK leaves its request timer scheduled when fetch rejects.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   t.mock.method(globalThis, 'fetch', async () => {
     throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } });
   });

@@ -8,10 +8,7 @@ import accessToken from 'agora-token/src/AccessToken2.js';
 import { createSessionService, participantUids } from '../examples/server/sessions.js';
 import { createVoiceHandler, bearerAuthorizer } from '../examples/server/http.js';
 import { createAgoraAgentFactory } from '../examples/server/agora.js';
-import {
-  seoulGuideGreeting,
-  seoulGuideInstructions,
-} from '../examples/server/seoul-guide-prompt.js';
+import { inspectorGreeting, inspectorInstructions } from '../examples/server/inspector-prompt.js';
 import { createWhipToken } from '../examples/server/token.js';
 import { createHttpVoiceBackend, createAgoraVoiceSession } from '../src/index.js';
 import { deferred, fakeRuntime, tick } from './helpers.js';
@@ -869,9 +866,16 @@ test('transcript HTTP reads enforce ownership, coalesce requests and redact clos
   await assert.rejects(voice.getTranscripts(), { code: 'ABORTED' });
 });
 
-test('Seoul guide starts and stops from the glasses client without a Studio pipeline', async (t) => {
+test('Field Inspector starts and stops from the glasses client without a Studio pipeline', async (t) => {
   let join;
   let stopped = false;
+  let store;
+  let voice;
+  // Stop the client and its session while both HTTP fixtures can still accept requests.
+  t.after(async () => {
+    await voice?.stop();
+    await store?.close();
+  });
   const upstream = await listen(t, async (request, response) => {
     if (request.url.endsWith('/join')) {
       let body = '';
@@ -893,16 +897,14 @@ test('Seoul guide starts and stops from the glasses client without a Studio pipe
     seoulGuide: true,
     enableInterruption: true,
   });
-  const store = createSessionService({ ...defaults, createAgent });
-  t.after(() => store.close());
+  store = createSessionService({ ...defaults, createAgent });
   const baseURL = await listen(
     t,
     createVoiceHandler({ service: store, authorize: bearerAuthorizer(demoToken) }),
   );
   const runtime = fakeRuntime(t);
   const backend = createHttpVoiceBackend({ baseURL, authorization: `Bearer ${demoToken}` });
-  const voice = createAgoraVoiceSession({ backend });
-  t.after(() => voice.stop());
+  voice = createAgoraVoiceSession({ backend });
   await voice.start();
   const endpoint = new URL(runtime.whips[0].endpoint);
   assert.equal(join.pipeline_id, undefined);
@@ -916,12 +918,12 @@ test('Seoul guide starts and stops from the glasses client without a Studio pipe
   assert.equal(join.properties.asr.language, 'en-US');
   assert.equal(join.properties.asr.params.language, 'en-US');
   const { system_messages, max_history, greeting_message } = join.properties.llm;
-  assert.ok(seoulGuideInstructions.trim());
-  assert.deepEqual(system_messages, [{ role: 'system', content: seoulGuideInstructions }]);
+  assert.ok(inspectorInstructions.trim());
+  assert.deepEqual(system_messages, [{ role: 'system', content: inspectorInstructions }]);
   assert.deepEqual(join.properties.llm.input_modalities, ['text', 'image']);
   assert.equal(max_history, 15);
-  assert.ok(seoulGuideGreeting.trim());
-  assert.equal(greeting_message, seoulGuideGreeting);
+  assert.ok(inspectorGreeting.trim());
+  assert.equal(greeting_message, inspectorGreeting);
   assert.equal(join.properties.tts.params.voice_setting.voice_id, 'English_captivating_female1');
   assert.equal(join.properties.interruption.enable, true);
   await voice.stop();
