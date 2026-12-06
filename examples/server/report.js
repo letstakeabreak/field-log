@@ -1,13 +1,24 @@
 // In-memory inspection report. No database by design: one demo, one process.
+import { readFileSync } from 'node:fs';
+
 const rows = [];
+// Demo jumps have no camera, so each row carries the matching prop frame as its photo.
+const propPhoto = (name) => {
+  try {
+    const raw = readFileSync(new URL(`../../props/shots/${name}.png`, import.meta.url));
+    return `data:image/png;base64,${raw.toString('base64')}`;
+  } catch {
+    return null;
+  }
+};
 let lastPhoto = null;
 
 export function rememberPhoto(dataURL) {
   lastPhoto = dataURL;
 }
 
-export function logReading(args) {
-  const row = { time: new Date().toISOString(), ...args, photo: lastPhoto };
+export function logReading(args, photo = lastPhoto) {
+  const row = { time: new Date().toISOString(), ...args, photo };
   rows.push(row);
   return { logged: true, row: rows.length };
 }
@@ -35,9 +46,14 @@ export function clearReport() {
 // Backup jumps: one flag per demo scene, usable when the live voice path fails on stage.
 // GET /demo/<flag> or press the key on the report page.
 export const demoFlags = {
-  p1: { key: '1', row: { gauge: 'P-1', value: '3.1', unit: 'bar', status: 'normal', note: '-' } },
+  p1: {
+    key: '1',
+    photo: 'p1',
+    row: { gauge: 'P-1', value: '3.1', unit: 'bar', status: 'normal', note: '-' },
+  },
   p2: {
     key: '2',
+    photo: 'p2-2_5',
     row: {
       gauge: 'P-2',
       value: '4.6',
@@ -46,14 +62,18 @@ export const demoFlags = {
       note: 'backup line, limit 5 bar',
     },
   },
-  t1: { key: '3', row: { gauge: 'T-1', value: '92', unit: '°C', status: 'flagged', note: '-' } },
+  t1: {
+    key: '3',
+    photo: 't1-48',
+    row: { gauge: 'T-1', value: '92', unit: '°C', status: 'flagged', note: '-' },
+  },
   reset: { key: '0' },
 };
 
 export function demoJump(flag) {
   if (!Object.hasOwn(demoFlags, flag)) return null;
   if (flag === 'reset') clearReport();
-  else logReading(demoFlags[flag].row);
+  else logReading(demoFlags[flag].row, propPhoto(demoFlags[flag].photo) ?? lastPhoto);
   return { flag, rows: rows.length };
 }
 
