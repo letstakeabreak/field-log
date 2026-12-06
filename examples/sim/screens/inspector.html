@@ -1018,7 +1018,7 @@
       const set = (...c) => { hud.className = c.filter(Boolean).join(' '); };
       const seek = () => { clear(); busyUntil = 0; set(live && 'listen'); };
       let busyUntil = 0, lastKey = '', lastAt = 0;
-      function lock() { if (Date.now() < busyUntil) return; clear(); set('lock'); sound('lock'); }
+      function lock() { if (Date.now() < busyUntil) return; clear(); set('lock'); sound('lock'); later(6000, () => { set('cant'); later(300, seek); }); }
       function verdict(gauge, value, unit, v) {
         const key = gauge + value + v;
         if (key === lastKey && Date.now() - lastAt < 8000) return;
@@ -1057,7 +1057,7 @@
             const max = said && !/minimum/i.test(t) ? parseFloat(said) : lim.max;
             const vv = v > max ? 'over' : v < (lim.min ?? -Infinity) ? 'under' : 'in';
             verdict(gauge, m[3], gauge.startsWith('P') ? 'bar' : '°C', vv);
-          } else if (/can'?t read/i.test(t)) cant();
+          } else if (/can['’]?t read|cannot read/i.test(t)) cant();
           else if (/^flagged/i.test(t)) { sound('done'); seek(); }
         } else if (event.type === 'flag') {
           const f = window.SIM_FLAGS?.[event.name]?.lens;
