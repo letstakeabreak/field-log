@@ -163,9 +163,9 @@ export function createPhotoSender(client, account, timeout = 12000) {
           // No nagging: after one "Can't read it", stay quiet until a reading lands or the wearer speaks.
           const lastTurn = globalThis.lastTurn;
           const silent = lastTurn?.role !== 'user' && /can['’]?t read/i.test(lastTurn?.text ?? '');
-          // During the silence still ask on every 3rd photo, so aiming at a gauge reads within one cycle.
+          // During the silence still ask on every 2nd photo, so aiming at a gauge reads within one cycle.
           globalThis.silentPhotos = silent ? (globalThis.silentPhotos ?? 0) + 1 : 0;
-          const nagged = silent && globalThis.silentPhotos % 3 !== 0;
+          const nagged = silent && globalThis.silentPhotos % 2 !== 0;
           if (result === 'received' && !nagged)
             void Promise.resolve()
               .then(() =>
