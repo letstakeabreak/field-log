@@ -168,6 +168,9 @@ export function createAgoraAgentFactory({
                   ...(enableRtm ? { parameters: { data_channel: 'rtm' } } : {}),
                   ...(seoulGuide
                     ? {
+                        // Noisy hall: ignore weak, distant voices. Agora join.md, properties.turn_detection.config.speech_threshold
+                        // ("higher values ignore weak sounds", default 0.5).
+                        turn_detection: { mode: 'default', config: { speech_threshold: 0.75 } },
                         asr: {
                           vendor: 'deepgram',
                           // Nova-3 code-switching: English, Korean, Japanese and others in one stream.
