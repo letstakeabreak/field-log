@@ -25,3 +25,22 @@ test('Reading: draft moves to confirmed or flagged, and finished readings stay p
   assert.equal(advanceReading('flagged', 'confirm'), 'flagged');
   assert.equal(advanceReading('draft', 'unknown'), 'draft');
 });
+
+// One report row per spoken reading; narrated tool text never becomes a row.
+import { reportFromTurn } from '../examples/server/live-captions.js';
+test('Report rows come from spoken readings only', () => {
+  assert.deepEqual(reportFromTurn('P-1 reads 3.5 bar. Fine.'), {
+    gauge: 'P-1',
+    value: '3.5',
+    unit: 'bar',
+    status: 'normal',
+    note: '-',
+  });
+  assert.equal(reportFromTurn('P-2 reads 4.6 bar. Over the limit of 4 bar. Flag it?'), null);
+  const p2 = { gauge: 'P-2', value: '4.6', unit: 'bar' };
+  assert.equal(reportFromTurn('Flagged. Photo attached.', p2).status, 'flagged');
+  assert.equal(
+    reportFromTurn('P-1 reads 3.0 bar.Fine.Calling logReading with status "normal"'),
+    null,
+  );
+});

@@ -117,6 +117,8 @@ export async function deliverPhoto(image, mimeType, sender, { report, checkDark 
       if (measured && measured.every((sample) => sample.dark)) return 'dark';
     }
   }
+  // Debug: keep the exact JPEG the agent sees (written outside the repo, last 20 only).
+  globalThis.saveSentPhoto?.(jpeg);
   return sender.publish(jpeg);
 }
 

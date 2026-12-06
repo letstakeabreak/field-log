@@ -140,6 +140,14 @@ export function createCaptionBrowser({ executablePath } = {}) {
         if (!controller.signal.aborted) onUpdate(messages);
       });
       await page.exposeFunction('updateCaptionState', report);
+      await page.exposeFunction('saveSentPhoto', async (jpeg) => {
+        const { mkdir, writeFile, readdir, rm } = await import('node:fs/promises');
+        const dir = process.env.SENT_PHOTO_DIR ?? '/tmp/rounds-sent-photos';
+        await mkdir(dir, { recursive: true });
+        await writeFile(`${dir}/${Date.now()}.jpg`, Buffer.from(jpeg, 'base64'));
+        const files = (await readdir(dir)).sort();
+        for (const old of files.slice(0, -20)) await rm(`${dir}/${old}`);
+      });
       // Debug: raw agent RTM envelopes (module and object only, never image data).
       await page.exposeFunction('reportRtm', (line) => {
         process.stdout.write(

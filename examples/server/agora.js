@@ -117,7 +117,8 @@ export function createAgoraAgentFactory({
         const history = await client.agents.getHistory({ appid: appId, agentId }, authorization());
         return historySnapshot(history.contents);
       },
-      async start() {
+      // quiet: a recycled agent joins mid-round, so it must not greet again.
+      async start({ quiet = false } = {}) {
         const startedAt = Date.now();
         let rtcToken;
         let responseLogged = false;
@@ -181,7 +182,7 @@ export function createAgoraAgentFactory({
                             },
                           ],
                           max_history: 15,
-                          greeting_message: seoulGuideGreeting,
+                          ...(quiet ? {} : { greeting_message: seoulGuideGreeting }),
                           input_modalities: ['text', 'image'],
                           style: 'openai',
                           ...(tools.length ? { tools } : {}),

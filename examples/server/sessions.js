@@ -4,7 +4,6 @@ import { agoraEndpoint, isAgoraUid } from '../../src/agora.js';
 import { createWhipToken } from './token.js';
 import { toolDefinitions } from '../../src/tool-schema.js';
 import { createToolRelay, publicToolsURL } from './tools.js';
-import { inspectorTools } from './inspector-prompt.js';
 import { logReading, rememberPhoto } from './report.js';
 import { createLiveCaptions } from './live-captions.js';
 import { ServiceError } from './errors.js';
@@ -161,7 +160,7 @@ export function createSessionService({
       try {
         definitions = toolDefinitions(tools);
         // Server-owned report tool: always offered when Agora can reach this backend.
-        if (toolsRoot) definitions = [...definitions, ...toolDefinitions(inspectorTools)];
+        // The report is written from the agent's spoken sentences (live-captions.js), so no report tool is offered.
       } catch {
         throw new ServiceError(400, 'INVALID_TOOLS');
       }
@@ -343,7 +342,7 @@ export function createSessionService({
         if (record.images > 8 && record.agent) {
           log('agent.recycle', { sessionId: id, images: record.images });
           await record.agent.stop();
-          await record.agent.start();
+          await record.agent.start({ quiet: true });
           record.images = 1;
         }
         await record.captions.sendPhoto(image, type, trial);

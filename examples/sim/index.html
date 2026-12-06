@@ -1250,7 +1250,9 @@
     // Same cadence as the glasses: the next photo goes 3 s after the previous one settles. Enter still works.
     async function autoPhotos(signal) {
       while (!signal.aborted) {
-        await new Promise((r) => setTimeout(r, 3000));
+        // At least 6 s between photos, and 8 s of quiet after a reading lands.
+        await new Promise((r) => setTimeout(r, 6000));
+        if (Date.now() < (window.readingQuietUntil ?? 0)) continue;
         if (signal.aborted || !sessionId || document.hidden) continue;
         await takePhoto();
       }
@@ -1266,6 +1268,8 @@
           if (m && m.text !== last) {
             last = m.text;
             send({ type: 'caption', text: m.text });
+            if (m.role === 'assistant' && /\breads\s+\d/i.test(m.text))
+              window.readingQuietUntil = Date.now() + 8000;
             say(m.text);
           }
         } catch {
