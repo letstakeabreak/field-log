@@ -447,7 +447,7 @@
       if (reading && JSON.stringify(reading) !== JSON.stringify(this.data.reading)) {
         const rolled = reading.value !== this.data.reading?.value;
         this.setData({ reading });
-        this.showUntil = Date.now() + 2500;
+        this.showUntil = Date.now() + 6000;
         if (rolled) this.rollValue(reading.value);
       }
       if (said) {

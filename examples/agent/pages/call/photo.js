@@ -43,9 +43,9 @@ export async function captureInkPhoto(wx, signal) {
   return validatePhoto(await shrinkPhoto(bytes));
 }
 
-// 640 px on the long edge is enough to read a gauge and cuts the upload about tenfold.
+// 1280 px on the long edge: the relay crops the centre half, so the gauge still gets 640 px of detail.
 // Any failure keeps the original photo, so shrinking can never block a reading.
-async function shrinkPhoto(photo, longEdge = 640) {
+async function shrinkPhoto(photo, longEdge = 1280) {
   try {
     const bitmap = await createImageBitmap(new Blob([photo]));
     const scale = longEdge / Math.max(bitmap.width, bitmap.height);
